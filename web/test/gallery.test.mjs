@@ -2,7 +2,7 @@
 // Run with `npm test` (from web/). See docs/DEVELOPMENT.md.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { chromium, prerequisites, startServer, newPage, fixtures, TOKEN, PIN, sleep } from './helpers.mjs'
+import { chromium, prerequisites, startServer, newPage, fixtures, TOKEN, PIN, FRIEND_TOKEN, FRIEND_PIN, sleep } from './helpers.mjs'
 
 /** Clicks a section in whichever navigation is visible (sidebar, or the phone tab bar). */
 const go = (page, label) => page.locator('.sidebar .nav a, .tabbar a').filter({ hasText: label }).locator('visible=true').first().click()
@@ -325,4 +325,60 @@ test('kicked device is shown as disconnected (403 blocked)', async () => {
   await page.waitForSelector('text=Disconnected')
   await page.context().close()
   assert.ok(TOKEN.length === 32)
+})
+
+test('a friend connection sees only its own items, with no albums', async () => {
+  const s = await startServer(['--media', fixtures, '--connection', 'Ali:5', '--connection-token', FRIEND_TOKEN, '--connection-pin', FRIEND_PIN])
+  try {
+    const page = await newPage(browser)
+    await page.goto(`${s.base}/?t=${FRIEND_TOKEN}`)
+    await page.waitForSelector('.tile img')
+    const nav = await page.textContent('.sidebar .nav')
+    assert.doesNotMatch(nav, /Albums/, 'albums are hidden for a selection')
+    assert.match(await page.textContent('.device'), /Shared with you: Ali/)
+    const counts = await page.evaluate(() => fetch('/api/info').then((r) => r.json()))
+    assert.equal(counts.images + counts.videos, 5)
+    // Anything outside the connection is refused, even by direct URL.
+    const all = await (await fetch(`${s.base}/api/media?t=${TOKEN}&limit=500`)).json()
+    const mine = new Set((await page.evaluate(() => fetch('/api/media?limit=500').then((r) => r.json()))).items.map((i) => i.id))
+    const other = all.items.find((i) => !mine.has(i.id))
+    const status = await page.evaluate((id) => fetch(`/download/${id}`).then((r) => r.status), other.id)
+    assert.equal(status, 404)
+    await page.context().close()
+
+    // The friend's PIN opens the same connection.
+    const p2 = await newPage(browser)
+    await p2.goto(s.base + '/')
+    await p2.waitForSelector('.keypad')
+    await p2.locator('.pin-input').pressSequentially(FRIEND_PIN)
+    await p2.waitForSelector('.tile img')
+    assert.match(await p2.textContent('.device'), /Ali/)
+    assert.deepEqual(p2.errors, [])
+    await p2.context().close()
+  } finally {
+    s.stop()
+  }
+})
+
+test('select several items and download them one by one', async () => {
+  const page = await newPage(browser, { acceptDownloads: true })
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  await page.click('.page-aside button:has-text("Select")')
+  await page.waitForSelector('.selection-bar')
+  // In selection mode a tap toggles instead of opening the viewer.
+  for (const i of [0, 2, 3]) await page.click(`.tile[data-index="${i}"]`)
+  await page.click('.tile[data-index="3"]') // untick one
+  assert.equal(await page.$('.viewer'), null)
+  assert.match(await page.textContent('.selection-count'), /2 selected/)
+  assert.equal(await page.$$eval('.tile.is-selected', (t) => t.length), 2)
+  const names = []
+  page.on('download', (d) => names.push(d.suggestedFilename()))
+  await page.click('.selection-bar button:has-text("Download")')
+  await page.waitForSelector('.selection-bar', { state: 'detached', timeout: 15000 })
+  await sleep(500)
+  assert.equal(names.length, 2)
+  assert.ok(names.includes('loose.jpg'), names.join(', '))
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
 })

@@ -11,6 +11,10 @@ interface Props {
   emptyText?: string
   /** Called with the first item in view, for the month label. */
   onTopItem?: (item: MediaItem | undefined) => void
+  /** Selection mode: clicks toggle items instead of opening them. */
+  selecting?: boolean
+  selected?: Map<string, MediaItem>
+  onToggle?: (item: MediaItem) => void
 }
 
 const GAP = 3
@@ -28,7 +32,7 @@ function columnsFor(width: number): number {
  * so a 50,000-item library costs the same as a 100-item one. Pages of 100 are
  * loaded on demand for whatever range is on screen.
  */
-export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopItem }: Props) {
+export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopItem, selecting = false, selected, onToggle }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const rerender = useForceUpdate()
   const [width, setWidth] = useState(0)
@@ -205,15 +209,24 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopIte
     const col = i % cols
     const style = `transform:translate(${Math.round(col * (cell + GAP))}px,${Math.round(row * rowH)}px);width:${cell}px;height:${cell}px`
     // A tile opens the viewer even while its page is still loading; the viewer waits for it.
+    const isSelected = !!item && !!selected?.has(item.id)
     tiles.push(
       <button
         key={i}
-        class={`tile ${item ? '' : 'is-pending'}`}
+        class={`tile ${item ? '' : 'is-pending'} ${selecting ? 'is-selecting' : ''} ${isSelected ? 'is-selected' : ''}`}
         style={style}
         data-index={i}
         aria-label={item ? `${item.type === 'video' ? 'Video' : 'Photo'} ${i + 1} of ${total}` : 'Loading'}
-        onClick={() => onOpen(i)}
+        aria-pressed={selecting ? isSelected : undefined}
+        onClick={() => (selecting ? item && onToggle?.(item) : onOpen(i))}
       >
+        {selecting && item && (
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        )}
         {item && <LazyImg src={urls.thumb(item.id, item.version, cell > 300 ? 600 : 300)} />}
         {item?.type === 'video' && (
           <span class="tile-badge">

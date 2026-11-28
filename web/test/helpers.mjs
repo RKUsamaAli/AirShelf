@@ -15,6 +15,8 @@ export const webBuild = path.join(repo, 'ios/Gallerybeam/WebClient')
 export const fixtures = path.join(repo, '.fixtures/media')
 export const TOKEN = '0123456789abcdef0123456789abcdef'
 export const PIN = '2468'
+export const FRIEND_TOKEN = 'fedcba9876543210fedcba9876543210'
+export const FRIEND_PIN = '1357'
 
 const devBin = process.env.GALLERYBEAM_DEV_BIN ?? path.join(repo, 'ios/GallerybeamKit/.build/debug/gallerybeam-dev')
 

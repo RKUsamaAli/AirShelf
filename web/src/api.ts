@@ -49,6 +49,10 @@ export interface Info {
   images: number
   videos: number
   idleTimeoutMinutes: number
+  /** The connection this browser is signed in to. */
+  shareName?: string
+  /** "selection" when the connection shares only some items (no albums). */
+  scope?: 'all' | 'selection'
 }
 
 export interface VideoPreparation {

@@ -13,6 +13,7 @@ import { Offline } from './components/Offline'
 import { PinScreen } from './components/PinScreen'
 import { Shell, PageHeader, ThemeSwitch, OfflineBar } from './components/Shell'
 import { Mark } from './components/Icon'
+import { SelectionBar } from './components/SelectionBar'
 import './styles.css'
 
 type Auth = 'checking' | 'ok' | 'pin' | 'blocked' | 'unreachable'
@@ -151,6 +152,21 @@ interface MediaPageProps {
 
 function MediaPage({ title, noun, total, crumbs, source, route, view, empty }: MediaPageProps) {
   const [top, setTop] = useState<MediaItem | undefined>(undefined)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Map<string, MediaItem>>(new Map())
+  const toggle = (item: MediaItem) =>
+    setSelected((prev) => {
+      const next = new Map(prev)
+      if (next.has(item.id)) next.delete(item.id)
+      else next.set(item.id, item)
+      return next
+    })
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSelected(new Map())
+  }
+  // A different page starts with nothing selected.
+  useEffect(stopSelecting, [source.key])
   const open = (i: number) => {
     viewerPushed = true
     navigate(href(route, i))
@@ -165,9 +181,28 @@ function MediaPage({ title, noun, total, crumbs, source, route, view, empty }: M
         title={title}
         crumbs={crumbs}
         meta={n !== undefined && n !== null ? `${count(n)} ${n === 1 ? noun[0] : noun[1]}` : ' '}
-        aside={top ? <span class="date-chip">{month(top.createdAt)}</span> : null}
+        aside={
+          <>
+            {top && !selecting && <span class="date-chip">{month(top.createdAt)}</span>}
+            {(n ?? 0) > 0 && (
+              <button class={`btn small ${selecting ? 'primary' : ''}`} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting}>
+                {selecting ? 'Done' : 'Select'}
+              </button>
+            )}
+          </>
+        }
       />
-      <Grid key={source.key} source={source} onOpen={open} emptyText={empty} onTopItem={setTop} />
+      <Grid
+        key={source.key}
+        source={source}
+        onOpen={open}
+        emptyText={empty}
+        onTopItem={setTop}
+        selecting={selecting}
+        selected={selected}
+        onToggle={toggle}
+      />
+      {selecting && <SelectionBar selected={selected} onClear={() => setSelected(new Map())} onDone={stopSelecting} />}
       {view !== null && (
         <Viewer
           source={source}

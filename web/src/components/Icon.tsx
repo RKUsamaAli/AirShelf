@@ -44,6 +44,16 @@ export function Icon({ name, size = 20 }: { name: keyof typeof paths | string; s
   )
 }
 
+/** The two-tone wordmark: "Gallery" in the text colour, "beam" in brand violet. */
+export function Wordmark() {
+  return (
+    <span class="wordmark" aria-label="Gallerybeam">
+      <span>Gallery</span>
+      <span class="wordmark-beam">beam</span>
+    </span>
+  )
+}
+
 /** Gallerybeam's mark: a photo grid with one tile beaming out. Brand colours in every theme. */
 export function Mark({ size = 28 }: { size?: number }) {
   return (
