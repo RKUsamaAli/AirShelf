@@ -26,8 +26,8 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_16.4.app || true
           xcodebuild -version
 
-      - name: Test AirShelfKit (server core)
-        working-directory: ios/AirShelfKit
+      - name: Test GallerybeamKit (server core)
+        working-directory: ios/GallerybeamKit
         run: swift test 2>&1 | tail -40
 
       - name: Generate Xcode project
@@ -41,16 +41,40 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build \
-            -project AirShelf.xcodeproj \
-            -scheme AirShelf \
+            -project Gallerybeam.xcodeproj \
+            -scheme Gallerybeam \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | sort -u | head -150
 
+      - name: Build unsigned .ipa for sideloading
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Gallerybeam.xcodeproj \
+            -scheme Gallerybeam \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u
+          mkdir -p Payload
+          cp -R build-device/Build/Products/Release-iphoneos/Gallerybeam.app Payload/
+          zip -qry Gallerybeam-unsigned.ipa Payload
+          ls -la Gallerybeam-unsigned.ipa
+
+      - name: Upload unsigned .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gallerybeam-unsigned-ipa
+          path: ios/Gallerybeam-unsigned.ipa
+          retention-days: 30
+
       - name: Check the web client is bundled
         run: |
-          APP=$(find ~/Library/Developer/Xcode/DerivedData -name AirShelf.app -path "*Debug-iphonesimulator*" | head -1)
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name Gallerybeam.app -path "*Debug-iphonesimulator*" | head -1)
           test -f "$APP/WebClient/index.html" && ls "$APP/WebClient/assets"
 
       - name: Screenshots in the iOS Simulator
@@ -59,7 +83,7 @@ jobs:
           set -x
           # macOS has no `timeout`; this kills a hung simctl call after N seconds.
           t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          APP=$(find ~/Library/Developer/Xcode/DerivedData -name AirShelf.app -path "*Debug-iphonesimulator*" | head -1)
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name Gallerybeam.app -path "*Debug-iphonesimulator*" | head -1)
           pick() { xcrun simctl list devices available -j | python3 -c "
           import json,sys
           want=sys.argv[1]
@@ -74,11 +98,11 @@ jobs:
             t 300 xcrun simctl bootstatus "$2" || true
             t 30 xcrun simctl status_bar "$2" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
             t 120 xcrun simctl install "$2" "$APP"
-            t 30 xcrun simctl privacy "$2" grant photos com.rkusamaali.airshelf || true
+            t 30 xcrun simctl privacy "$2" grant photos com.rkusamaali.gallerybeam || true
             for look in light dark; do
               t 30 xcrun simctl ui "$2" appearance "$look" || true
               for screen in $3; do
-                t 60 xcrun simctl launch --terminate-running-process "$2" com.rkusamaali.airshelf -demoScreen "$screen" -appearance "$look" || true
+                t 60 xcrun simctl launch --terminate-running-process "$2" com.rkusamaali.gallerybeam -demoScreen "$screen" -appearance "$look" || true
                 sleep 4
                 t 30 xcrun simctl io "$2" screenshot "screenshots/$1-$screen-$look.png" || true
               done

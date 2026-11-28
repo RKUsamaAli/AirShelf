@@ -62,7 +62,7 @@ export function Shell({ info, online, route, children }: ShellProps) {
 
   return (
     <div class="shell">
-      <aside class="sidebar" aria-label="AirShelf">
+      <aside class="sidebar" aria-label="Gallerybeam">
         <SidebarBody info={info} online={online} route={route} items={items} usage={usage} />
       </aside>
 
@@ -72,7 +72,7 @@ export function Shell({ info, online, route, children }: ShellProps) {
         </button>
         <Mark size={24} />
         <span class="topbar-title">
-          <span class="topbar-device">{info?.name ?? 'AirShelf'}</span>
+          <span class="topbar-device">{info?.name ?? 'Gallerybeam'}</span>
           <span class="topbar-status">
             <span class={`status-dot ${online ? 'ok' : 'warn'}`} />
             {online ? 'Connected' : 'Not reachable'}
@@ -85,7 +85,7 @@ export function Shell({ info, online, route, children }: ShellProps) {
           <div class="banner" role="alert">
             <Icon name="wifi" size={18} />
             <div>
-              <strong>Can't reach the phone.</strong> Keep AirShelf open on it, with the screen on, and stay on its Wi-Fi.
+              <strong>Can't reach the phone.</strong> Keep Gallerybeam open on it, with the screen on, and stay on its Wi-Fi.
               Saved items still play.
             </div>
           </div>
@@ -114,7 +114,7 @@ function SidebarBody({ info, online, route, items, usage }: { info: Info | null;
     <div class="sidebar-body">
       <div class="brand">
         <Mark size={30} />
-        <span>AirShelf</span>
+        <span>Gallerybeam</span>
       </div>
 
       <div class={`device ${online ? '' : 'is-offline'}`}>

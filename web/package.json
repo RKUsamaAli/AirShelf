@@ -1,8 +1,8 @@
 {
-  "name": "airshelf-web",
+  "name": "gallerybeam-web",
   "private": true,
   "version": "1.0.0",
-  "description": "AirShelf web gallery, served by the iPhone app to browsers on the hotspot.",
+  "description": "Gallerybeam web gallery, served by the iPhone app to browsers on the hotspot.",
   "type": "module",
   "scripts": {
     "dev": "vite",

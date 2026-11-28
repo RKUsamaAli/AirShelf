@@ -1,8 +1,8 @@
-# AirShelf HTTP API (v1)
+# Gallerybeam HTTP API (v1)
 
 This is the contract between the server running on the iPhone and the web
 gallery served to browsers. The Swift implementation lives in
-`ios/AirShelfKit/Sources/AirShelfCore/AirShelfService.swift`; the browser
+`ios/GallerybeamKit/Sources/GallerybeamCore/GallerybeamService.swift`; the browser
 client in `web/src/api.ts`. Both must follow this file.
 
 Base URL: `http://<phone-ip>:<port>` (default port `8080`). Everything is
@@ -15,8 +15,8 @@ Every endpoint except `GET /`, `GET /assets/*`, `GET /api/ping` and
 
 | Method | How |
 |---|---|
-| Token | `?t=<token>` in the query, or header `X-AirShelf-Token: <token>` |
-| Session cookie | `airshelf_session`, set by `POST /api/auth` |
+| Token | `?t=<token>` in the query, or header `X-Gallerybeam-Token: <token>` |
+| Session cookie | `gallerybeam_session`, set by `POST /api/auth` |
 
 - The token is 128 random bits (32 hex chars), new each time sharing starts.
   It is embedded in the link and QR code shown in the app.
@@ -43,7 +43,7 @@ Body (JSON), one of:
 
 | Result | Status | Body |
 |---|---|---|
-| OK | `200` | `{"ok":true}` plus `Set-Cookie: airshelf_session=…; Path=/; HttpOnly; SameSite=Lax` |
+| OK | `200` | `{"ok":true}` plus `Set-Cookie: gallerybeam_session=…; Path=/; HttpOnly; SameSite=Lax` |
 | Wrong | `401` | `{"error":"bad_credentials","attemptsLeft":3}` |
 | Locked | `429` | `{"error":"locked","retryAfter":42}` plus `Retry-After: 42` |
 | Kicked device | `403` | `{"error":"blocked"}` |

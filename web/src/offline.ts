@@ -19,7 +19,7 @@ export interface SavedItem {
   thumb?: Blob
 }
 
-const DB_NAME = 'airshelf'
+const DB_NAME = 'gallerybeam'
 const DB_VERSION = 1
 const CHUNK = 4 * 1024 * 1024
 

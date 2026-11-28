@@ -1,8 +1,8 @@
-# XcodeGen spec for the AirShelf iOS app. Generate the Xcode project with:
+# XcodeGen spec for the Gallerybeam iOS app. Generate the Xcode project with:
 #   brew install xcodegen
 #   cd ios && xcodegen
-# then open AirShelf.xcodeproj. See docs/BUILD-MAC.md.
-name: AirShelf
+# then open Gallerybeam.xcodeproj. See docs/BUILD-MAC.md.
+name: Gallerybeam
 options:
   bundleIdPrefix: com.rkusamaali
   deploymentTarget:
@@ -20,41 +20,41 @@ settings:
     DEVELOPMENT_TEAM: ""
 
 packages:
-  AirShelfKit:
-    path: AirShelfKit
+  GallerybeamKit:
+    path: GallerybeamKit
 
 targets:
-  AirShelf:
+  Gallerybeam:
     type: application
     platform: iOS
     sources:
-      - path: AirShelf
+      - path: Gallerybeam
         excludes:
           - "WebClient"
           - "WebClient/**"
           - "Info.plist"
       # The web gallery, built by `npm run build` in web/. Copied as a folder
       # so index.html and assets/ keep their paths inside the app bundle.
-      - path: AirShelf/WebClient
+      - path: Gallerybeam/WebClient
         type: folder
         buildPhase: resources
     dependencies:
-      - package: AirShelfKit
-        product: AirShelfCore
-      - package: AirShelfKit
-        product: AirShelfServer
+      - package: GallerybeamKit
+        product: GallerybeamCore
+      - package: GallerybeamKit
+        product: GallerybeamServer
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.rkusamaali.airshelf
-        PRODUCT_NAME: AirShelf
+        PRODUCT_BUNDLE_IDENTIFIER: com.rkusamaali.gallerybeam
+        PRODUCT_NAME: Gallerybeam
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
     info:
-      path: AirShelf/Info.plist
+      path: Gallerybeam/Info.plist
       properties:
-        CFBundleDisplayName: AirShelf
+        CFBundleDisplayName: Gallerybeam
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
@@ -70,15 +70,15 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSPhotoLibraryUsageDescription: AirShelf shows your photos and videos to browsers on your Personal Hotspot or Wi-Fi while you share. It never changes or uploads anything.
-        NSLocalNetworkUsageDescription: AirShelf runs a small web server so devices on your hotspot or Wi-Fi can open your gallery in their browser.
+        NSPhotoLibraryUsageDescription: Gallerybeam shows your photos and videos to browsers on your Personal Hotspot or Wi-Fi while you share. It never changes or uploads anything.
+        NSLocalNetworkUsageDescription: Gallerybeam runs a small web server so devices on your hotspot or Wi-Fi can open your gallery in their browser.
         ITSAppUsesNonExemptEncryption: false
 
 schemes:
-  AirShelf:
+  Gallerybeam:
     build:
       targets:
-        AirShelf: all
+        Gallerybeam: all
     run:
       config: Debug
     archive:

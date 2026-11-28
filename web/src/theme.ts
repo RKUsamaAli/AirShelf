@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks'
 // without it).
 
 export type ThemePref = 'system' | 'light' | 'dark'
-const KEY = 'airshelf.theme'
+const KEY = 'gallerybeam.theme'
 
 function read(): ThemePref {
   try {

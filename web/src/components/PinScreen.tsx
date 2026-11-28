@@ -58,7 +58,7 @@ export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
       <div class="pin-card">
         <Mark size={44} />
         <h1>Enter the PIN</h1>
-        <p class="muted">Find it in AirShelf on the phone, below the QR code.</p>
+        <p class="muted">Find it in Gallerybeam on the phone, below the QR code.</p>
         <input
           ref={input}
           class="pin-input"

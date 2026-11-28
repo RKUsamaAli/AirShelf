@@ -1,12 +1,12 @@
 .fixtures/
 web/node_modules/
 web/dist/
-ios/AirShelfKit/.build/
-ios/AirShelfKit/.swiftpm/
+ios/GallerybeamKit/.build/
+ios/GallerybeamKit/.swiftpm/
 ios/*.xcodeproj/
 .DS_Store
 xcuserdata/
 DerivedData/
 *.xcuserstate
 web/test-results/
-ios/AirShelf/Info.plist
+ios/Gallerybeam/Info.plist

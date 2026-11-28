@@ -1,4 +1,4 @@
-# AirShelf
+# Gallerybeam
 
 Turn an iPhone into a local media server. Other devices join the iPhone's
 Personal Hotspot (or the same Wi-Fi) and browse its photos and videos in any
@@ -41,6 +41,6 @@ and the browser.
 
 | Part | Where | Tested here |
 |---|---|---|
-| HTTP API, auth, streaming, caches | `ios/AirShelfKit` | `swift test` (Linux and macOS) |
+| HTTP API, auth, streaming, caches | `ios/GallerybeamKit` | `swift test` (Linux and macOS) |
 | Web gallery | `web/` | `npm test` (Playwright against the real Swift server) |
-| iOS app (SwiftUI, PhotoKit, AVFoundation) | `ios/AirShelf` | GitHub Actions build on macOS, then on a device |
+| iOS app (SwiftUI, PhotoKit, AVFoundation) | `ios/Gallerybeam` | GitHub Actions build on macOS, then on a device |

@@ -1,9 +1,9 @@
-# Building AirShelf on your Mac
+# Building Gallerybeam on your Mac
 
 You need a Mac with **Xcode 15 or newer** (Xcode 16 recommended), an iPhone
 on **iOS 15 or newer**, and an Apple ID.
 
-The web gallery is already built and committed in `ios/AirShelf/WebClient`,
+The web gallery is already built and committed in `ios/Gallerybeam/WebClient`,
 so you don't need Node.js unless you change the web code.
 
 ## 1. One-time setup
@@ -28,7 +28,7 @@ cd airshelf
 git checkout claude/pensive-sagan-59xwgm
 ```
 
-(Use `main` instead once this work is merged.)
+(Use `main` instead once this work is merged. If you rename the GitHub repository to `gallerybeam`, the old address keeps working.)
 
 ## 3. Generate and open the Xcode project
 
@@ -41,7 +41,7 @@ xcodegen
 ```
 
 ```bash
-open AirShelf.xcodeproj
+open Gallerybeam.xcodeproj
 ```
 
 The `.xcodeproj` is generated from `ios/project.yml`, so it isn't committed.
@@ -52,12 +52,12 @@ time it opens. Wait for "Resolving packages" to finish.
 
 ## 4. Signing
 
-1. In Xcode, click the **AirShelf** project in the left sidebar, then the **AirShelf** target.
+1. In Xcode, click the **Gallerybeam** project in the left sidebar, then the **Gallerybeam** target.
 2. Open **Signing & Capabilities**.
 3. Leave **Automatically manage signing** ticked and pick your **Team** (your Apple ID).
    If none is listed, use Xcode › Settings › Accounts › + to add your Apple ID.
 4. If Xcode says the bundle identifier is taken, change it to something unique, such as
-   `com.yourname.airshelf`.
+   `com.yourname.gallerybeam`.
 
 To skip picking the team each time you regenerate, put your Team ID in
 `ios/project.yml` under `DEVELOPMENT_TEAM`. You can find it in Xcode ›
@@ -79,7 +79,7 @@ Xcode. A paid Apple Developer account ($99/year) gives 1-year installs, TestFlig
 1. On the iPhone, turn on **Settings › Personal Hotspot › Allow Others to Join**.
    Or put the iPhone and the other device on the same Wi-Fi network.
 2. Join the hotspot from a laptop or tablet.
-3. In AirShelf, tap **Start Sharing**, then scan the QR code or type the link
+3. In Gallerybeam, tap **Start Sharing**, then scan the QR code or type the link
    on the other device.
 
 Personal Hotspot needs a SIM with a plan that allows tethering. Without one,
@@ -91,9 +91,9 @@ use the same-Wi-Fi option.
 |---|---|
 | `xcodegen: command not found` | Run `brew install xcodegen`, then open a new Terminal window. |
 | "No such module 'FlyingFox'" or package errors | File › Packages › Reset Package Caches, then build again. |
-| "Signing for AirShelf requires a development team" | Step 4. |
-| The other device can't open the link | Check it is on the iPhone's hotspot or the same Wi-Fi network, and that AirShelf is open on the iPhone with the screen on. Some guest networks block devices from reaching each other. |
-| "Couldn't start sharing on port 8080" | Change the port in AirShelf › Settings. |
+| "Signing for Gallerybeam requires a development team" | Step 4. |
+| The other device can't open the link | Check it is on the iPhone's hotspot or the same Wi-Fi network, and that Gallerybeam is open on the iPhone with the screen on. Some guest networks block devices from reaching each other. |
+| "Couldn't start sharing on port 8080" | Change the port in Gallerybeam › Settings. |
 | A build error you can't fix | Copy the first red error from Xcode's Issue navigator (⌘5) and send it to me. |
 
 ## Testing checklist (section 14 of the spec)

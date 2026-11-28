@@ -1,4 +1,4 @@
-// Shared setup for the browser tests: starts real airshelf-dev servers
+// Shared setup for the browser tests: starts real gallerybeam-dev servers
 // (the Swift server, not a mock) and a Chromium browser.
 import { spawn, execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -11,16 +11,16 @@ export const { chromium } = require('playwright')
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 export const repo = path.resolve(here, '../..')
-export const webBuild = path.join(repo, 'ios/AirShelf/WebClient')
+export const webBuild = path.join(repo, 'ios/Gallerybeam/WebClient')
 export const fixtures = path.join(repo, '.fixtures/media')
 export const TOKEN = '0123456789abcdef0123456789abcdef'
 export const PIN = '2468'
 
-const devBin = process.env.AIRSHELF_DEV_BIN ?? path.join(repo, 'ios/AirShelfKit/.build/debug/airshelf-dev')
+const devBin = process.env.GALLERYBEAM_DEV_BIN ?? path.join(repo, 'ios/GallerybeamKit/.build/debug/gallerybeam-dev')
 
 export function prerequisites() {
   if (!existsSync(devBin)) {
-    execFileSync('swift', ['build', '--product', 'airshelf-dev'], { cwd: path.join(repo, 'ios/AirShelfKit'), stdio: 'inherit' })
+    execFileSync('swift', ['build', '--product', 'gallerybeam-dev'], { cwd: path.join(repo, 'ios/GallerybeamKit'), stdio: 'inherit' })
   }
   if (!existsSync(fixtures)) execFileSync(path.join(repo, 'scripts/make-fixtures.sh'), { stdio: 'inherit' })
   if (!existsSync(path.join(webBuild, 'index.html'))) {
@@ -30,7 +30,7 @@ export function prerequisites() {
 
 let nextPort = 18000 + Math.floor(Math.random() * 1000)
 
-/** Starts airshelf-dev and resolves once it prints its link. */
+/** Starts gallerybeam-dev and resolves once it prints its link. */
 export async function startServer(args) {
   const port = nextPort++
   const proc = spawn(devBin, [...args, '--web', webBuild, '--host', '127.0.0.1', '--port', String(port), '--pin', PIN, '--token', TOKEN, '--idle', '0'], {

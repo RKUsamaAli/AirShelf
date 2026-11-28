@@ -43,12 +43,18 @@ export function Icon({ name, size = 20 }: { name: keyof typeof paths | string; s
   )
 }
 
-/** AirShelf's mark: three shelves, shortest on top. */
+/** Gallerybeam's mark: a photo grid with one tile beaming out. Brand colours in every theme. */
 export function Mark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" class="mark">
-      <rect width="32" height="32" rx="8" fill="var(--accent)" />
-      <path d="M11.5 11h9M9.5 16h13M7.5 21h17" stroke="var(--on-accent)" stroke-width="2.6" stroke-linecap="round" />
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" class="mark">
+      <rect width="64" height="64" rx="14" fill="#5B3FD9" />
+      <rect x="11" y="26" width="13" height="13" rx="3" fill="#fff" />
+      <rect x="11" y="42" width="13" height="13" rx="3" fill="#fff" />
+      <rect x="27" y="42" width="13" height="13" rx="3" fill="#fff" />
+      <rect x="27" y="26" width="13" height="13" rx="3" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2" stroke-dasharray="3 3" />
+      <path d="M33 26 L38 21" stroke="#5EF0C8" stroke-width="3" stroke-linecap="round" />
+      <path d="M38.5 31.5 L43 27" stroke="#5EF0C8" stroke-opacity=".6" stroke-width="3" stroke-linecap="round" />
+      <rect x="40" y="9" width="15" height="15" rx="3.5" fill="#5EF0C8" />
     </svg>
   )
 }

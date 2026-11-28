@@ -29,7 +29,7 @@ test('link token signs in, is removed from the address bar, and the grid loads',
   await page.waitForSelector('.tile img')
   assert.equal(new URL(page.url()).searchParams.get('t'), null, 'token must not stay in the URL')
   const cookies = await page.context().cookies()
-  const session = cookies.find((c) => c.name === 'airshelf_session')
+  const session = cookies.find((c) => c.name === 'gallerybeam_session')
   assert.ok(session?.httpOnly, 'session cookie is HttpOnly')
   assert.match(await navText(page), /Photos\s*34/)
   assert.match(await navText(page), /Videos\s*3/)

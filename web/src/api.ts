@@ -1,4 +1,4 @@
-// Client for the AirShelf HTTP API. Keep in sync with docs/API.md.
+// Client for the Gallerybeam HTTP API. Keep in sync with docs/API.md.
 
 export type MediaKind = 'image' | 'video'
 
