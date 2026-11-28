@@ -32,6 +32,7 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
     private var fetchCache: [String: PHFetchResult<PHAsset>] = [:]
     private var resourceInfo: [String: (name: String?, mime: String)] = [:]
     private let thumbLimiter = AsyncLimiter(limit: 4)
+    private let imageLimiter = AsyncLimiter(limit: 3)
     /// Set once in init; never changes.
     private(set) var videos: VideoPreparer!
 
@@ -269,7 +270,7 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
     func image(id: String, acceptsHEIC: Bool) async throws -> AssetPayload {
         let a = try asset(id)
         guard a.mediaType == .image else { throw LibraryError.notFound }
-        let (data, uti) = try await requestImageData(a)
+        let (data, uti) = try await imageLimiter.run { try await self.requestImageData(a) }
         let mime = UTType(uti)?.preferredMIMEType ?? "application/octet-stream"
         let isHEIC = uti == UTType.heic.identifier || uti == UTType.heif.identifier
         if !options.autoConvert || ImageConverter.browserSafe.contains(uti) || (isHEIC && acceptsHEIC) {
@@ -321,9 +322,10 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
         o.isNetworkAccessAllowed = true
         o.isSynchronous = false
         let target = CGSize(width: size, height: size)
+        let manager = imageManager
         return try await withCheckedThrowingContinuation { cont in
             let once = Once()
-            imageManager.requestImage(for: a, targetSize: target, contentMode: .aspectFit, options: o) { image, info in
+            let id = manager.requestImage(for: a, targetSize: target, contentMode: .aspectFit, options: o) { image, info in
                 if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
                 guard once.claim() else { return }
                 if let image {
@@ -333,8 +335,18 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
                     cont.resume(throwing: LibraryError.unavailable(why))
                 }
             }
+            // Never leave a browser waiting forever on a stalled iCloud download.
+            DispatchQueue.global().asyncAfter(deadline: .now() + Self.thumbnailTimeout) {
+                guard once.claim() else { return }
+                manager.cancelImageRequest(id)
+                cont.resume(throwing: LibraryError.unavailable("thumbnail timed out"))
+            }
         }
     }
+
+    /// Seconds before a thumbnail or full-size request gives up (the browser can retry).
+    static let thumbnailTimeout: TimeInterval = 30
+    static let imageTimeout: TimeInterval = 90
 
     /// Current version of the photo (with edits), downloading from iCloud if needed.
     private func requestImageData(_ a: PHAsset) async throws -> (Data, String) {
@@ -343,9 +355,10 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
         o.deliveryMode = .highQualityFormat
         o.isNetworkAccessAllowed = true
         o.isSynchronous = false
+        let manager = imageManager
         return try await withCheckedThrowingContinuation { cont in
             let once = Once()
-            imageManager.requestImageDataAndOrientation(for: a, options: o) { data, uti, _, info in
+            let id = manager.requestImageDataAndOrientation(for: a, options: o) { data, uti, _, info in
                 guard once.claim() else { return }
                 if let data {
                     cont.resume(returning: (data, uti ?? UTType.jpeg.identifier))
@@ -353,6 +366,11 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
                     let why = (info?[PHImageErrorKey] as? Error)?.localizedDescription ?? "photo unavailable"
                     cont.resume(throwing: LibraryError.unavailable(why))
                 }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + Self.imageTimeout) {
+                guard once.claim() else { return }
+                manager.cancelImageRequest(id)
+                cont.resume(throwing: LibraryError.unavailable("timed out downloading the photo from iCloud"))
             }
         }
     }

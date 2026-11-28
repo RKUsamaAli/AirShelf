@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 
 interface Props {
   src: string
+  /** A small version already in the browser cache (the grid thumbnail), shown at once. */
+  placeholder?: string
   alt: string
+  /** Called once the full-size image has loaded. */
+  onLoaded?: () => void
   /** Called for a horizontal swipe while not zoomed: -1 = previous, 1 = next. */
   onSwipe: (dir: -1 | 1) => void
   /** Called for a vertical swipe down while not zoomed. */
@@ -18,10 +22,12 @@ interface View {
 const MAX_SCALE = 6
 
 /** Full-size image with pinch zoom, wheel zoom, double-tap zoom, drag to pan and swipe to navigate. */
-export function ZoomImage({ src, alt, onSwipe, onDismiss }: Props) {
+export function ZoomImage({ src, placeholder, alt, onLoaded, onSwipe, onDismiss }: Props) {
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [slow, setSlow] = useState(false)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef<{ startDist: number; startScale: number; startX: number; startY: number; originX: number; originY: number; moved: boolean; t: number } | null>(null)
   const lastTap = useRef(0)
@@ -33,7 +39,16 @@ export function ZoomImage({ src, alt, onSwipe, onDismiss }: Props) {
     setView({ scale: 1, x: 0, y: 0 })
     setLoaded(false)
     setFailed(false)
+    setAttempt(0)
   }, [src])
+
+  // After a few seconds, explain the wait (usually an iCloud download on the phone).
+  useEffect(() => {
+    setSlow(false)
+    if (loaded || failed) return
+    const t = setTimeout(() => setSlow(true), 2500)
+    return () => clearTimeout(t)
+  }, [src, attempt, loaded, failed])
 
   const clamp = (v: View): View => {
     const s = Math.min(MAX_SCALE, Math.max(1, v.scale))
@@ -135,15 +150,32 @@ export function ZoomImage({ src, alt, onSwipe, onDismiss }: Props) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      {!loaded && !failed && <div class="spinner" aria-label="Loading" />}
-      {failed && <p class="muted">This photo couldn't be loaded.</p>}
+      {placeholder && !loaded && <img class="zoom-placeholder" src={placeholder} alt="" draggable={false} />}
+      {!loaded && !failed && (
+        <div class="load-pill" role="status">
+          <span class="spinner small" />
+          {slow ? 'Getting the full-size photo from the phone…' : 'Loading full size…'}
+        </div>
+      )}
+      {failed && (
+        <div class="load-pill is-error" role="alert">
+          Couldn't load the full-size photo. It may still be downloading from iCloud on the phone.
+          <button class="btn small" onClick={() => { setFailed(false); setAttempt((a) => a + 1) }}>
+            Try again
+          </button>
+        </div>
+      )}
       <img
-        src={src}
+        key={attempt}
+        src={attempt ? `${src}&retry=${attempt}` : src}
         alt={alt}
         draggable={false}
         class={loaded ? 'is-loaded' : ''}
         style={`transform:translate(${view.x}px,${view.y}px) scale(${view.scale})`}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          setLoaded(true)
+          onLoaded?.()
+        }}
         onError={() => setFailed(true)}
       />
     </div>

@@ -735,6 +735,49 @@ h2 {
 .zoom img.is-loaded {
   opacity: 1;
 }
+/* The grid thumbnail, stretched and softened, while the full photo loads. */
+.zoom img.zoom-placeholder {
+  opacity: 1;
+  filter: blur(6px);
+  transform: scale(1.01);
+}
+.load-pill {
+  position: absolute;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #f4f4f5;
+  font-size: 13px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.load-pill.is-error {
+  border-radius: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  text-align: center;
+}
+.load-pill .btn {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.spinner.small {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+.viewer .load-pill .spinner {
+  position: static;
+}
 .zoom .spinner,
 .viewer .spinner {
   position: absolute;
