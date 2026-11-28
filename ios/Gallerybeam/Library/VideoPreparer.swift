@@ -1,6 +1,6 @@
 import Foundation
 import Photos
-import AVFoundation
+@preconcurrency import AVFoundation
 import UniformTypeIdentifiers
 import GallerybeamCore
 
