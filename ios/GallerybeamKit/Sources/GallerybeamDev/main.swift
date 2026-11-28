@@ -19,6 +19,8 @@ import GallerybeamServer
 //   --token HEX        fixed token (default random)
 //   --idle MINUTES     idle auto-stop (default 30, 0 = never)
 //   --name TEXT        device name shown in the gallery
+//   --connection NAME:N  also share only the N newest items as connection NAME
+//   --connection-token HEX, --connection-pin NNNN   its fixed link token / PIN
 
 func arg(_ name: String) -> String? {
     let args = CommandLine.arguments
@@ -49,7 +51,29 @@ if let n = arg("--synthetic").flatMap(Int.init) {
 }
 
 let web = arg("--web").map { StaticFiles(root: URL(fileURLWithPath: $0)) }
-let auth = AuthManager(token: arg("--token") ?? RandomToken.hex(), pin: arg("--pin") ?? RandomToken.pin())
+var shares = [ShareGrant(id: "all", name: "All photos & videos", token: arg("--token") ?? RandomToken.hex(),
+                         pin: arg("--pin") ?? RandomToken.pin())]
+// --connection "Ali:5" adds a connection that shares only the 5 newest items.
+if let spec = arg("--connection"), let colon = spec.lastIndex(of: ":"), let n = Int(spec[spec.index(after: colon)...]) {
+    let ids = (try? awaitSync { try await library.media(type: nil, offset: 0, limit: n).items.map(\.id) }) ?? []
+    shares.append(ShareGrant(id: "c1", name: String(spec[..<colon]), token: arg("--connection-token") ?? RandomToken.hex(),
+                             pin: arg("--connection-pin") ?? RandomToken.pin(), scope: .items(Set(ids))))
+}
+let auth = AuthManager(shares: shares)
+
+/// Runs async work from top-level code before the server starts.
+func awaitSync<T>(_ work: @escaping () async throws -> T) throws -> T {
+    let box = ResultBox<T>()
+    let sem = DispatchSemaphore(value: 0)
+    Task {
+        do { box.result = .success(try await work()) } catch { box.result = .failure(error) }
+        sem.signal()
+    }
+    sem.wait()
+    return try box.result!.get()
+}
+final class ResultBox<T>: @unchecked Sendable { var result: Result<T, Error>? }
+
 let service = GallerybeamService(library: library, auth: auth, staticFiles: web, appVersion: "dev", idleTimeoutMinutes: idle)
 let server = GallerybeamHTTPServer(service: service, bindIP: host, port: port)
 
@@ -65,6 +89,9 @@ Task {
         print("  link:    \(NetworkInterfaces.shareURL(ip: shownIP, port: actualPort, token: auth.token))")
         print("  local:   http://127.0.0.1:\(actualPort)/?t=\(auth.token)")
         print("  PIN:     \(auth.pin)")
+        for extra in auth.currentShares.dropFirst() {
+            print("  connection \"\(extra.name)\": PIN \(extra.pin), link /?t=\(extra.token)")
+        }
         if web == nil { print("  (no --web given: only the API is served)") }
         fflush(stdout)
         // Idle auto-stop, as in the app.

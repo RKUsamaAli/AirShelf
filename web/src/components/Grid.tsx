@@ -4,6 +4,7 @@ import { MediaItem, urls } from '../api'
 import { MediaSource } from '../source'
 import { duration } from '../format'
 import { LazyImg } from './LazyImg'
+import { isTV, moveFocus as moveFocusOnPage } from '../remote'
 
 interface Props {
   source: MediaSource
@@ -11,6 +12,10 @@ interface Props {
   emptyText?: string
   /** Called with the first item in view, for the month label. */
   onTopItem?: (item: MediaItem | undefined) => void
+  /** Selection mode: clicks toggle items instead of opening them. */
+  selecting?: boolean
+  selected?: Map<string, MediaItem>
+  onToggle?: (item: MediaItem) => void
 }
 
 const GAP = 3
@@ -19,6 +24,8 @@ const BUFFER_ROWS = 4
 const savedScroll = new Map<string, number>()
 
 function columnsFor(width: number): number {
+  // TVs are watched from the sofa: fewer, bigger photos.
+  if (isTV) return Math.max(3, Math.min(8, Math.round(width / 300)))
   if (width < 360) return 3
   return Math.max(3, Math.min(12, Math.round(width / 170)))
 }
@@ -28,7 +35,7 @@ function columnsFor(width: number): number {
  * so a 50,000-item library costs the same as a 100-item one. Pages of 100 are
  * loaded on demand for whatever range is on screen.
  */
-export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopItem }: Props) {
+export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopItem, selecting = false, selected, onToggle }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const rerender = useForceUpdate()
   const [width, setWidth] = useState(0)
@@ -110,6 +117,14 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopIte
     if (total > 0 && to >= from) source.ensureRange(from, to)
   }, [source, from, to, total, source.attempt])
 
+  // On a TV, select the first photo straight away so the remote works at once.
+  useEffect(() => {
+    if (!isTV || total === 0) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    ref.current?.querySelector<HTMLElement>('[data-index="0"]')?.focus({ preventScroll: true })
+  }, [total > 0])
+
   // Move keyboard focus to a target index after it renders.
   useEffect(() => {
     const t = focusTarget.current
@@ -157,6 +172,12 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopIte
       return
     }
     if (target === null) return
+    // At the grid's left or top edge, hand over to the rest of the page
+    // (sidebar, header buttons), like a TV app.
+    if ((e.key === 'ArrowLeft' && from % cols === 0) || (e.key === 'ArrowUp' && from < cols)) {
+      if (moveFocusOnPage(e.key === 'ArrowLeft' ? 'left' : 'up')) e.preventDefault()
+      return
+    }
     e.preventDefault()
     target = Math.max(0, Math.min(total - 1, target))
     keyIndex.current = target
@@ -205,15 +226,24 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopIte
     const col = i % cols
     const style = `transform:translate(${Math.round(col * (cell + GAP))}px,${Math.round(row * rowH)}px);width:${cell}px;height:${cell}px`
     // A tile opens the viewer even while its page is still loading; the viewer waits for it.
+    const isSelected = !!item && !!selected?.has(item.id)
     tiles.push(
       <button
         key={i}
-        class={`tile ${item ? '' : 'is-pending'}`}
+        class={`tile ${item ? '' : 'is-pending'} ${selecting ? 'is-selecting' : ''} ${isSelected ? 'is-selected' : ''}`}
         style={style}
         data-index={i}
         aria-label={item ? `${item.type === 'video' ? 'Video' : 'Photo'} ${i + 1} of ${total}` : 'Loading'}
-        onClick={() => onOpen(i)}
+        aria-pressed={selecting ? isSelected : undefined}
+        onClick={() => (selecting ? item && onToggle?.(item) : onOpen(i))}
       >
+        {selecting && item && (
+          <span class="tile-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+        )}
         {item && <LazyImg src={urls.thumb(item.id, item.version, cell > 300 ? 600 : 300)} />}
         {item?.type === 'video' && (
           <span class="tile-badge">

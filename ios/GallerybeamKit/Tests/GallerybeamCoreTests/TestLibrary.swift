@@ -84,6 +84,11 @@ final class TestLibrary: MediaLibrary, @unchecked Sendable {
         return AssetPayload(body: .file(videoFile), mime: "video/mp4")
     }
 
+    func items(ids: [String]) async throws -> [MediaItem] {
+        let wanted = Set(ids)
+        return items.filter { wanted.contains($0.id) }
+    }
+
     func original(id: String) async throws -> AssetPayload {
         let item = try find(id)
         if item.type == .video { return AssetPayload(body: .file(videoFile), mime: "video/mp4", filename: "Clip é.mp4") }

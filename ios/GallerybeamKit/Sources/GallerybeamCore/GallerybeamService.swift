@@ -83,17 +83,19 @@ public final class GallerybeamService: @unchecked Sendable {
 
         // Everything else needs auth.
         let session: String?
+        let share: ShareGrant
         switch auth.access(for: req) {
         case .blocked: return .error(403, "blocked")
+        case .off: return .error(403, "share_off")
         case .denied: return .error(401, "unauthorized")
-        case .token: session = nil
-        case .session(let sid): session = sid
+        case .token(let s): session = nil; share = s
+        case .session(let sid, let s): session = sid; share = s
         }
         touch()
 
         let response: CoreResponse
         do {
-            response = try await authorizedRoute(req, parts: parts, isRead: isRead)
+            response = try await authorizedRoute(req, parts: parts, isRead: isRead, share: share)
         } catch let e as LibraryError {
             response = Self.map(e)
         } catch {
@@ -103,7 +105,14 @@ public final class GallerybeamService: @unchecked Sendable {
         return response
     }
 
-    private func authorizedRoute(_ req: CoreRequest, parts: [String], isRead: Bool) async throws -> CoreResponse {
+    private func authorizedRoute(_ req: CoreRequest, parts: [String], isRead: Bool,
+                                 share: ShareGrant) async throws -> CoreResponse {
+        // Everything below sees only what this connection may see.
+        let library: MediaLibrary
+        switch share.scope {
+        case .all: library = self.library
+        case .items(let ids): library = ScopedLibrary(base: self.library, ids: ids)
+        }
         switch (parts.count, parts.first) {
         case (2, "api") where parts[1] == "info":
             guard isRead else { return .error(405, "method_not_allowed") }
@@ -115,6 +124,8 @@ public final class GallerybeamService: @unchecked Sendable {
                 "images": .int(c.images),
                 "videos": .int(c.videos),
                 "idleTimeoutMinutes": .int(idleTimeoutMinutes),
+                "shareName": .string(share.name),
+                "scope": .string(share.scope == .all ? "all" : "selection"),
             ]))
 
         case (2, "api") where parts[1] == "media":
@@ -186,7 +197,7 @@ public final class GallerybeamService: @unchecked Sendable {
         guard let body = try? JSONDecoder().decode(AuthBody.self, from: req.body),
               body.pin != nil || body.token != nil else { return .error(400, "bad_request") }
         switch auth.signIn(pin: body.pin, token: body.token, userAgent: req.header("user-agent"), ip: req.remoteIP) {
-        case .ok(let sid):
+        case .ok(let sid, _):
             touch()
             var r = CoreResponse.json(JSONValue.object(["ok": .bool(true)]))
             r.headers.append(("Set-Cookie", "\(AuthManager.cookieName)=\(sid); Path=/; HttpOnly; SameSite=Lax"))

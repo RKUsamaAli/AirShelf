@@ -3,7 +3,9 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var sharing: SharingController
+    @EnvironmentObject private var wifi: WiFiDetails
     @State private var portText = ""
+    @State private var editingWiFi = false
 
     private var version: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
@@ -22,12 +24,26 @@ struct SettingsView: View {
                 .listRowInsets(EdgeInsets())
             }
 
+            Section(header: Text("Wi-Fi QR code"),
+                    footer: Text("Shows a “Join Wi-Fi” QR code before each connection's link, so guests join and open the gallery with two scans.")) {
+                Button {
+                    editingWiFi = true
+                } label: {
+                    HStack {
+                        Text("Network").foregroundColor(.primary)
+                        Spacer()
+                        Text(wifi.isConfigured ? wifi.name : "Set up").foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+                    }
+                }
+            }
+
             Section(header: Text("Sharing"),
                     footer: Text(sharing.isSharing ? "Port and quality changes apply the next time you start sharing." : "Sharing stops by itself when no one has used it for this long.")) {
                 HStack {
                     Text("Port")
                     Spacer()
-                    TextField("8080", text: $portText)
+                    TextField("80", text: $portText)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .foregroundStyle(.secondary)
@@ -62,12 +78,15 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .sheet(isPresented: $editingWiFi) {
+            NavigationView { WiFiSetupView(onFinish: { editingWiFi = false }) }
+        }
         .onAppear { portText = String(settings.port) }
         .onDisappear(perform: commitPort)
     }
 
     private func commitPort() {
-        if let p = Int(portText), (1024...65535).contains(p) {
+        if let p = Int(portText), (1...65535).contains(p) {
             settings.port = p
         } else {
             portText = String(settings.port)

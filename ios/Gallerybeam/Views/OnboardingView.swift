@@ -3,14 +3,26 @@ import SwiftUI
 struct OnboardingView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var sharing: SharingController
+    /// Step 2: Wi-Fi details for the "Join Wi-Fi" QR code.
+    @State private var askWiFi = false
 
     var body: some View {
+        if askWiFi {
+            NavigationView {
+                WiFiSetupView(onFinish: { settings.hasOnboarded = true }, isOnboarding: true)
+            }
+            .navigationViewStyle(.stack)
+        } else {
+            intro
+        }
+    }
+
+    private var intro: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 10) {
                     AppMark(size: 64)
-                    Text("Gallerybeam")
-                        .font(.largeTitle.bold())
+                    Wordmark(size: 34)
                     Text("Show your photos and videos on any screen nearby, in a web browser. No internet, no cloud, no accounts.")
                         .font(.title3)
                         .foregroundStyle(.secondary)
@@ -32,7 +44,7 @@ struct OnboardingView: View {
                     Button {
                         Task {
                             await sharing.requestPhotoAccess()
-                            settings.hasOnboarded = true
+                            askWiFi = true
                         }
                     } label: {
                         Text("Allow Photo Access")
@@ -78,15 +90,3 @@ private struct Step: View {
     }
 }
 
-/// Gallerybeam's mark: a photo grid with one tile beaming out.
-struct AppMark: View {
-    var size: CGFloat = 44
-
-    var body: some View {
-        Image("BrandMark")
-            .resizable()
-            .interpolation(.high)
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-}

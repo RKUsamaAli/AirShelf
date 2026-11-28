@@ -5,7 +5,8 @@ import { href, Route } from '../router'
 import { count, bytes } from '../format'
 import { useTheme, ThemePref } from '../theme'
 import { listSaved, onOfflineChange, storageEstimate } from '../offline'
-import { Icon, Mark } from './Icon'
+import { Icon, Mark, Wordmark } from './Icon'
+import { isBackKey } from '../remote'
 
 declare const __APP_VERSION__: string
 
@@ -17,12 +18,14 @@ interface NavItem {
 }
 
 function navItems(info: Info | null, saved: number | null): NavItem[] {
-  return [
+  const all: NavItem[] = [
     { route: { page: 'images' }, label: 'Photos', icon: 'photos', n: info?.images },
     { route: { page: 'videos' }, label: 'Videos', icon: 'videos', n: info?.videos },
     { route: { page: 'folders', parent: null }, label: 'Albums', icon: 'albums' },
     { route: { page: 'offline' }, label: 'Saved', icon: 'offline', n: saved ?? undefined },
   ]
+  // A connection that shares a selection has no albums.
+  return info?.scope === 'selection' ? all.filter((i) => i.route.page !== 'folders') : all
 }
 
 const isActive = (item: Route, current: Route) =>
@@ -81,15 +84,6 @@ export function Shell({ info, online, route, children }: ShellProps) {
       </header>
 
       <div class="main">
-        {!online && (
-          <div class="banner" role="alert">
-            <Icon name="wifi" size={18} />
-            <div>
-              <strong>Can't reach the sharing device.</strong> Keep Gallerybeam open on it and stay on the same network.
-              Saved items still play.
-            </div>
-          </div>
-        )}
         {children}
       </div>
 
@@ -114,7 +108,7 @@ function SidebarBody({ info, online, route, items, usage }: { info: Info | null;
     <div class="sidebar-body">
       <div class="brand">
         <Mark size={30} />
-        <span>Gallerybeam</span>
+        <Wordmark />
       </div>
 
       <div class={`device ${online ? '' : 'is-offline'}`}>
@@ -125,6 +119,7 @@ function SidebarBody({ info, online, route, items, usage }: { info: Info | null;
             <span class={`status-dot ${online ? 'ok' : 'warn'}`} />
             {online ? 'Connected' : 'Not reachable'}
           </div>
+          {info?.scope === 'selection' && info.shareName && <div class="device-share">Shared with you: {info.shareName}</div>}
         </div>
       </div>
 
@@ -157,6 +152,42 @@ function SidebarBody({ info, online, route, items, usage }: { info: Info | null;
         </dl>
         <p class="foot-note">Private and local: everything stays on your local network.</p>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Pinned to the top of the window, above every page and the viewer, for as
+ * long as the sharing device can't be reached. Its height is published as
+ * --offline-h so sticky headers and overlays move down to make room.
+ */
+export function OfflineBar({ name }: { name?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = document.documentElement
+    const el = ref.current
+    if (!el) return
+    const set = () => root.style.setProperty('--offline-h', `${el.offsetHeight}px`)
+    set()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(set) : null
+    ro?.observe(el)
+    root.classList.add('is-offline')
+    return () => {
+      ro?.disconnect()
+      root.classList.remove('is-offline')
+      root.style.removeProperty('--offline-h')
+    }
+  }, [])
+  return (
+    <div class="offline-bar" role="alert" ref={ref}>
+      <Icon name="wifi" size={18} />
+      <span>
+        <strong>Can't reach {name ?? 'the sharing device'}.</strong> Keep Gallerybeam open on it and stay on the same
+        network. Saved items still play.
+      </span>
+      <span class="offline-bar-retry" aria-hidden="true">
+        <span class="spinner small" /> Reconnecting
+      </span>
     </div>
   )
 }
@@ -196,7 +227,12 @@ function Drawer({ onClose, children }: { onClose: () => void; children: Componen
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>('a, button')?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => {
+      if (isBackKey(e)) {
+        e.preventDefault()
+        onClose()
+      }
+    }
     window.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'

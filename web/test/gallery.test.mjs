@@ -2,7 +2,7 @@
 // Run with `npm test` (from web/). See docs/DEVELOPMENT.md.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { chromium, prerequisites, startServer, newPage, fixtures, TOKEN, PIN, sleep } from './helpers.mjs'
+import { chromium, prerequisites, startServer, newPage, fixtures, TOKEN, PIN, FRIEND_TOKEN, FRIEND_PIN, sleep } from './helpers.mjs'
 
 /** Clicks a section in whichever navigation is visible (sidebar, or the phone tab bar). */
 const go = (page, label) => page.locator('.sidebar .nav a, .tabbar a').filter({ hasText: label }).locator('visible=true').first().click()
@@ -249,8 +249,8 @@ test('save for offline, then play it with the phone unreachable', async () => {
 
   // Cut the phone off: every request to the server now fails.
   await page.route('**/*', (route) => route.abort('internetdisconnected'))
-  await page.waitForSelector('.banner', { timeout: 15000 })
-  assert.match(await page.textContent('.banner'), /Can't reach the sharing device/)
+  await page.waitForSelector('.offline-bar', { timeout: 15000 })
+  assert.match(await page.textContent('.offline-bar'), /Can't reach/)
 
   await go(page, 'Saved')
   await page.waitForSelector('.saved li')
@@ -266,7 +266,7 @@ test('save for offline, then play it with the phone unreachable', async () => {
 
   // Phone back: banner goes away.
   await page.unroute('**/*')
-  await page.waitForSelector('.banner', { state: 'detached', timeout: 15000 })
+  await page.waitForSelector('.offline-bar', { state: 'detached', timeout: 15000 })
 
   // Remove it again.
   await page.click('.saved li .icon-btn')
@@ -325,4 +325,102 @@ test('kicked device is shown as disconnected (403 blocked)', async () => {
   await page.waitForSelector('text=Disconnected')
   await page.context().close()
   assert.ok(TOKEN.length === 32)
+})
+
+test('a friend connection sees only its own items, with no albums', async () => {
+  const s = await startServer(['--media', fixtures, '--connection', 'Ali:5', '--connection-token', FRIEND_TOKEN, '--connection-pin', FRIEND_PIN])
+  try {
+    const page = await newPage(browser)
+    await page.goto(`${s.base}/?t=${FRIEND_TOKEN}`)
+    await page.waitForSelector('.tile img')
+    const nav = await page.textContent('.sidebar .nav')
+    assert.doesNotMatch(nav, /Albums/, 'albums are hidden for a selection')
+    assert.match(await page.textContent('.device'), /Shared with you: Ali/)
+    const counts = await page.evaluate(() => fetch('/api/info').then((r) => r.json()))
+    assert.equal(counts.images + counts.videos, 5)
+    // Anything outside the connection is refused, even by direct URL.
+    const all = await (await fetch(`${s.base}/api/media?t=${TOKEN}&limit=500`)).json()
+    const mine = new Set((await page.evaluate(() => fetch('/api/media?limit=500').then((r) => r.json()))).items.map((i) => i.id))
+    const other = all.items.find((i) => !mine.has(i.id))
+    const status = await page.evaluate((id) => fetch(`/download/${id}`).then((r) => r.status), other.id)
+    assert.equal(status, 404)
+    await page.context().close()
+
+    // The friend's PIN opens the same connection.
+    const p2 = await newPage(browser)
+    await p2.goto(s.base + '/')
+    await p2.waitForSelector('.keypad')
+    await p2.locator('.pin-input').pressSequentially(FRIEND_PIN)
+    await p2.waitForSelector('.tile img')
+    assert.match(await p2.textContent('.device'), /Ali/)
+    assert.deepEqual(p2.errors, [])
+    await p2.context().close()
+  } finally {
+    s.stop()
+  }
+})
+
+test('select several items and download them one by one', async () => {
+  const page = await newPage(browser, { acceptDownloads: true })
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  await page.click('.page-aside button:has-text("Select")')
+  await page.waitForSelector('.selection-bar')
+  // In selection mode a tap toggles instead of opening the viewer.
+  for (const i of [0, 2, 3]) await page.click(`.tile[data-index="${i}"]`)
+  await page.click('.tile[data-index="3"]') // untick one
+  assert.equal(await page.$('.viewer'), null)
+  assert.match(await page.textContent('.selection-count'), /2 selected/)
+  assert.equal(await page.$$eval('.tile.is-selected', (t) => t.length), 2)
+  const names = []
+  page.on('download', (d) => names.push(d.suggestedFilename()))
+  await page.click('.selection-bar button:has-text("Download")')
+  await page.waitForSelector('.selection-bar', { state: 'detached', timeout: 15000 })
+  await sleep(500)
+  assert.equal(names.length, 2)
+  assert.ok(names.includes('loose.jpg'), names.join(', '))
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('TV remote: arrow keys reach every control, OK opens, Back closes', async () => {
+  const page = await newPage(browser, {
+    viewport: { width: 1920, height: 1080 },
+    userAgent: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) 94.0.4606.31/7.0 TV Safari/537.36',
+  })
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('tv')), true)
+  // The first photo is selected straight away, so the remote works at once.
+  await page.waitForFunction(() => document.activeElement?.dataset?.index === '0')
+  const focused = () => page.evaluate(() => {
+    const a = document.activeElement
+    return a?.dataset?.index ? `tile:${a.dataset.index}` : (a?.textContent ?? '').trim()
+  })
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await focused(), 'tile:1')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft') // past the grid's edge, into the sidebar
+  assert.match(await focused(), /Photos/)
+  await page.keyboard.press('ArrowDown')
+  assert.match(await focused(), /Videos/)
+  await page.keyboard.press('ArrowRight') // back into the grid
+  assert.match(await focused(), /^tile:/)
+  // Up from the first row reaches the header's Select button.
+  await page.evaluate(() => document.querySelector('.tile[data-index="0"]').focus())
+  await page.keyboard.press('ArrowUp')
+  assert.match(await focused(), /Select/)
+  await page.keyboard.press('ArrowDown')
+  assert.match(await focused(), /^tile:/)
+  // OK opens the photo; Samsung's Back key (10009) closes it.
+  const opened = Number((await focused()).replace('tile:', ''))
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('.viewer')
+  await page.waitForFunction((n) => document.querySelector('.viewer-title')?.textContent.includes(`${n} / 34`), opened + 1)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction((n) => document.querySelector('.viewer-title')?.textContent.includes(`${n} / 34`), opened + 2)
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 10009, bubbles: true })))
+  await page.waitForSelector('.viewer', { state: 'detached' })
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
 })

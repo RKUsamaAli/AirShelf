@@ -49,6 +49,10 @@ export interface Info {
   images: number
   videos: number
   idleTimeoutMinutes: number
+  /** The connection this browser is signed in to. */
+  shareName?: string
+  /** "selection" when the connection shares only some items (no albums). */
+  scope?: 'all' | 'selection'
 }
 
 export interface VideoPreparation {
@@ -67,7 +71,7 @@ export class ApiError extends Error {
   }
 }
 
-type AuthListener = (state: 'unauthorized' | 'blocked') => void
+type AuthListener = (state: 'unauthorized' | 'blocked' | 'off') => void
 const authListeners = new Set<AuthListener>()
 
 /** Called when any request finds the session gone (401) or the device kicked (403). */
@@ -98,6 +102,7 @@ async function request<T>(path: string, init: RequestInit = {}, timeoutMs = 2000
     const code = typeof body.error === 'string' ? body.error : 'http_' + res.status
     if (res.status === 401 && code === 'unauthorized') authListeners.forEach((f) => f('unauthorized'))
     if (res.status === 403 && code === 'blocked') authListeners.forEach((f) => f('blocked'))
+    if (res.status === 403 && code === 'share_off') authListeners.forEach((f) => f('off'))
     throw new ApiError(res.status, code, body)
   }
   return body as T

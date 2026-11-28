@@ -226,6 +226,11 @@ final class FolderLibrary: MediaLibrary, @unchecked Sendable {
         return AssetPayload(body: .file(e.url), mime: e.item.mime, filename: e.url.lastPathComponent)
     }
 
+    func items(ids: [String]) async throws -> [MediaItem] {
+        let wanted = Set(ids)
+        return all.filter { wanted.contains($0.item.id) }.map(\.item)
+    }
+
     // MARK: Helpers
 
     private func lookup(_ id: String) throws -> Entry {

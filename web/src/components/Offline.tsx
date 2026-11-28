@@ -3,6 +3,7 @@ import { listSaved, onOfflineChange, removeSaved, SavedItem, savedBlob, storageE
 import { bytes, count, date } from '../format'
 import { Icon } from './Icon'
 import { PageHeader } from './Shell'
+import { isBackKey } from '../remote'
 
 /** Files saved in this browser. Works with the sharing device disconnected. */
 export function Offline() {
@@ -117,7 +118,12 @@ function OfflineViewer({ item, onClose }: { item: SavedItem; onClose: () => void
       made = URL.createObjectURL(b)
       setUrl(made)
     })
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => {
+      if (isBackKey(e)) {
+        e.preventDefault()
+        onClose()
+      }
+    }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)

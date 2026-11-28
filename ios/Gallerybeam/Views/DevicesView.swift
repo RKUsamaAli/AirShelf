@@ -3,6 +3,7 @@ import GallerybeamCore
 
 struct DevicesView: View {
     @EnvironmentObject private var sharing: SharingController
+    @EnvironmentObject private var store: ConnectionStore
 
     var body: some View {
         List {
@@ -12,26 +13,33 @@ struct DevicesView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Section(footer: Text("Disconnecting a device signs it out and blocks it until you stop and start sharing again.")) {
-                    ForEach(sharing.devices) { device in
-                        DeviceRow(device: device)
-                            .swipeActions {
-                                Button("Disconnect", role: .destructive) { sharing.kick(device) }
+                // One section per connection, so it's clear who sees what.
+                ForEach(store.connections) { c in
+                    let devices = sharing.devices(for: c)
+                    if !devices.isEmpty {
+                        Section(header: Text("\(c.name) · \(c.summary)")) {
+                            ForEach(devices) { device in
+                                DeviceRow(device: device)
+                                    .swipeActions {
+                                        Button("Disconnect", role: .destructive) { sharing.kick(device) }
+                                    }
+                                    .contextMenu {
+                                        Button(role: .destructive) { sharing.kick(device) } label: {
+                                            Label("Disconnect", systemImage: "xmark.circle")
+                                        }
+                                    }
                             }
-                            .contextMenu {
-                                Button(role: .destructive) { sharing.kick(device) } label: {
-                                    Label("Disconnect", systemImage: "xmark.circle")
-                                }
-                            }
+                        }
                     }
                 }
+                Section(footer: Text("Disconnecting a device signs it out and blocks it until you stop and start sharing again.")) {}
             }
         }
         .navigationTitle("Connected devices")
     }
 }
 
-private struct DeviceRow: View {
+struct DeviceRow: View {
     let device: ConnectedDevice
 
     var body: some View {

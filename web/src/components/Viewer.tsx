@@ -7,6 +7,7 @@ import { isSaved, removeSaved, saveForOffline } from '../offline'
 import { ZoomImage } from './ZoomImage'
 import { VideoPlayer } from './VideoPlayer'
 import { Icon } from './Icon'
+import { isBackKey } from '../remote'
 
 interface Props {
   source: MediaSource
@@ -42,7 +43,7 @@ export function Viewer({ source, index, onIndex, onClose }: Props) {
   useLayoutEffect(() => {
     const on = (e: KeyboardEvent) => {
       const inVideo = (e.target as HTMLElement)?.tagName === 'VIDEO'
-      if (e.key === 'Escape') {
+      if (isBackKey(e)) {
         e.preventDefault()
         keys.current.onClose()
       } else if (!inVideo && e.key === 'ArrowRight') {

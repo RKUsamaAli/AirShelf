@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { api, ApiError } from '../api'
-import { Mark } from './Icon'
+import { Mark, Wordmark } from './Icon'
 
 /** 4-digit PIN entry with a big keypad, usable by touch, keyboard or TV remote. */
 export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
@@ -57,6 +57,7 @@ export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
     <main class="pin">
       <div class="pin-card">
         <Mark size={44} />
+        <div class="pin-brand"><Wordmark /></div>
         <h1>Enter the PIN</h1>
         <p class="muted">Find it in Gallerybeam on the sharing device, below the QR code.</p>
         <input

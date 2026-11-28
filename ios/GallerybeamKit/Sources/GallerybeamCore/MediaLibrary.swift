@@ -38,4 +38,7 @@ public protocol MediaLibrary: Sendable {
 
     /// The original file, for downloading.
     func original(id: String) async throws -> AssetPayload
+
+    /// These items (API ids), newest first. Ids that no longer exist are skipped.
+    func items(ids: [String]) async throws -> [MediaItem]
 }

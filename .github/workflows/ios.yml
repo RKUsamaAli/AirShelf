@@ -3,11 +3,10 @@
 name: iOS build
 
 on:
+  # Only release builds run here (pushes to the `release` branch), or a manual
+  # run from the Actions tab ("Run workflow"). Everyday commits don't trigger it.
   push:
-    branches: [main, "claude/**"]
-    paths: ["ios/**", "web/**", ".github/workflows/ios.yml"]
-  pull_request:
-    paths: ["ios/**", "web/**", ".github/workflows/ios.yml"]
+    branches: [release]
   workflow_dispatch:
 
 concurrency:
@@ -77,6 +76,13 @@ jobs:
           APP=$(find ~/Library/Developer/Xcode/DerivedData -name Gallerybeam.app -path "*Debug-iphonesimulator*" | head -1)
           test -f "$APP/WebClient/index.html" && ls "$APP/WebClient/assets"
 
+      - name: Demo photos for the screenshots
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 scripts/make-demo-library.py "$RUNNER_TEMP/demo" || true
+          find "$RUNNER_TEMP/demo" -name "*.JPG" | head -40
+
       - name: Screenshots in the iOS Simulator
         timeout-minutes: 15
         run: |
@@ -99,6 +105,7 @@ jobs:
             t 30 xcrun simctl status_bar "$2" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
             t 120 xcrun simctl install "$2" "$APP"
             t 30 xcrun simctl privacy "$2" grant photos com.rkusamaali.gallerybeam || true
+            find "$RUNNER_TEMP/demo" -name "*.JPG" 2>/dev/null | head -40 | xargs -r xcrun simctl addmedia "$2" || true
             for look in light dark; do
               t 30 xcrun simctl ui "$2" appearance "$look" || true
               for screen in $3; do
@@ -110,7 +117,7 @@ jobs:
             t 60 xcrun simctl shutdown "$2" || true
           }
           PHONE=$(pick "iPhone 16 Pro"); [ -n "$PHONE" ] || PHONE=$(pick "iPhone")
-          shoot iphone "$PHONE" "onboarding home sharing devices settings about"
+          shoot iphone "$PHONE" "onboarding wifi home sharing connection library devices settings about"
           PAD=$(pick "iPad Pro 11"); [ -n "$PAD" ] || PAD=$(pick "iPad")
           [ -n "$PAD" ] && shoot ipad "$PAD" "sharing" || true
           ls -la screenshots

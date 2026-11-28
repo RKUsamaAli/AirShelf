@@ -6,16 +6,18 @@ import { href, navigate, Route, useLocation } from './router'
 import { MediaSource, sourceFor } from './source'
 import { count, month } from './format'
 import './theme'
+import { installRemoteNavigation } from './remote'
 import { Grid } from './components/Grid'
 import { Viewer } from './components/Viewer'
 import { Folders, Breadcrumbs } from './components/Folders'
 import { Offline } from './components/Offline'
 import { PinScreen } from './components/PinScreen'
-import { Shell, PageHeader, ThemeSwitch } from './components/Shell'
+import { Shell, PageHeader, ThemeSwitch, OfflineBar } from './components/Shell'
 import { Mark } from './components/Icon'
+import { SelectionBar } from './components/SelectionBar'
 import './styles.css'
 
-type Auth = 'checking' | 'ok' | 'pin' | 'blocked' | 'unreachable'
+type Auth = 'checking' | 'ok' | 'pin' | 'blocked' | 'off' | 'unreachable'
 
 function App() {
   const [auth, setAuth] = useState<Auth>('checking')
@@ -29,7 +31,7 @@ function App() {
       setAuth('ok')
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setAuth('pin')
-      else if (e instanceof ApiError && e.status === 403) setAuth('blocked')
+      else if (e instanceof ApiError && e.status === 403) setAuth(e.code === 'share_off' ? 'off' : 'blocked')
       else setAuth('unreachable')
     }
   }, [])
@@ -46,7 +48,7 @@ function App() {
       }
       await loadInfo()
     })()
-    return onAuthLost((state) => setAuth(state === 'blocked' ? 'blocked' : 'pin'))
+    return onAuthLost((state) => setAuth(state === 'unauthorized' ? 'pin' : state))
   }, [])
 
   // Recover by itself when the sharing device comes back.
@@ -56,13 +58,17 @@ function App() {
 
   if (auth === 'checking') return <div class="center-screen"><div class="spinner" /></div>
   if (auth === 'pin') return <PinScreen onSuccess={loadInfo} />
-  if (auth === 'blocked') {
+  if (auth === 'blocked' || auth === 'off') {
     return (
       <main class="center-screen">
         <div class="notice-card">
           <Mark size={40} />
-          <h1>Disconnected</h1>
-          <p class="muted">The owner of the sharing device disconnected you. Ask them to stop and start sharing again, then open the new link.</p>
+          <h1>{auth === 'off' ? 'This connection is off' : 'Disconnected'}</h1>
+          <p class="muted">
+            {auth === 'off'
+              ? 'The owner turned this connection off. Ask them to turn it on again, then reload this page.'
+              : 'The owner of the sharing device disconnected you. Ask them to stop and start sharing again, then open the new link.'}
+          </p>
           <ThemeSwitch />
         </div>
       </main>
@@ -72,9 +78,12 @@ function App() {
   // While the sharing device is unreachable only saved items can work.
   const route: Route = auth === 'unreachable' && loc.route.page !== 'offline' ? { page: 'offline' } : loc.route
   return (
-    <Shell info={info} online={online && auth !== 'unreachable'} route={route}>
-      <Page route={route} view={loc.view} info={info} />
-    </Shell>
+    <>
+      {(!online || auth === 'unreachable') && <OfflineBar name={info?.name} />}
+      <Shell info={info} online={online && auth !== 'unreachable'} route={route}>
+        <Page route={route} view={loc.view} info={info} />
+      </Shell>
+    </>
   )
 }
 
@@ -148,6 +157,21 @@ interface MediaPageProps {
 
 function MediaPage({ title, noun, total, crumbs, source, route, view, empty }: MediaPageProps) {
   const [top, setTop] = useState<MediaItem | undefined>(undefined)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Map<string, MediaItem>>(new Map())
+  const toggle = (item: MediaItem) =>
+    setSelected((prev) => {
+      const next = new Map(prev)
+      if (next.has(item.id)) next.delete(item.id)
+      else next.set(item.id, item)
+      return next
+    })
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSelected(new Map())
+  }
+  // A different page starts with nothing selected.
+  useEffect(stopSelecting, [source.key])
   const open = (i: number) => {
     viewerPushed = true
     navigate(href(route, i))
@@ -162,9 +186,28 @@ function MediaPage({ title, noun, total, crumbs, source, route, view, empty }: M
         title={title}
         crumbs={crumbs}
         meta={n !== undefined && n !== null ? `${count(n)} ${n === 1 ? noun[0] : noun[1]}` : ' '}
-        aside={top ? <span class="date-chip">{month(top.createdAt)}</span> : null}
+        aside={
+          <>
+            {top && !selecting && <span class="date-chip">{month(top.createdAt)}</span>}
+            {(n ?? 0) > 0 && (
+              <button class={`btn small ${selecting ? 'primary' : ''}`} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting}>
+                {selecting ? 'Done' : 'Select'}
+              </button>
+            )}
+          </>
+        }
       />
-      <Grid key={source.key} source={source} onOpen={open} emptyText={empty} onTopItem={setTop} />
+      <Grid
+        key={source.key}
+        source={source}
+        onOpen={open}
+        emptyText={empty}
+        onTopItem={setTop}
+        selecting={selecting}
+        selected={selected}
+        onToggle={toggle}
+      />
+      {selecting && <SelectionBar selected={selected} onClear={() => setSelected(new Map())} onDone={stopSelecting} />}
       {view !== null && (
         <Viewer
           source={source}
@@ -217,4 +260,5 @@ function useConnection(enabled: boolean): boolean {
   return online
 }
 
+installRemoteNavigation()
 render(<App />, document.getElementById('app')!)

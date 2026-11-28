@@ -147,8 +147,18 @@ public enum NetworkInterfaces {
         return false
     }
 
-    /// The share link: `http://ip:port/?t=token`.
+    /// The share link: `http://ip:port/?t=token` (no port when it is 80).
     public static func shareURL(ip: String, port: Int, token: String) -> String {
-        "http://\(ip):\(port)/?t=\(token)"
+        "http://\(hostPort(ip, port))/?t=\(token)"
+    }
+
+    /// "gb.local" or "172.20.10.1:8080": what someone types in the browser.
+    public static func hostPort(_ host: String, _ port: Int) -> String {
+        port == 80 ? host : "\(host):\(port)"
+    }
+
+    /// The name announced on the local network: "gb", then "gb-2", "gb-3"… when taken.
+    public static func localHostname(attempt: Int) -> String {
+        attempt <= 1 ? "gb.local" : "gb-\(attempt).local"
     }
 }
