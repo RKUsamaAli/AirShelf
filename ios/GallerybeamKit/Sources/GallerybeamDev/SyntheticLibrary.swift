@@ -12,6 +12,8 @@ final class SyntheticLibrary: MediaLibrary, @unchecked Sendable {
     let videoEvery = 12
     let albumCount = 40
     let start: Int64 = 1_735_689_600_000 // 2025-01-01
+    /// Simulates a busy device: each thumbnail takes this long (tests).
+    var thumbDelayMs = 0
 
     init(count: Int, sampleVideo: URL?) {
         self.count = count
@@ -84,6 +86,7 @@ final class SyntheticLibrary: MediaLibrary, @unchecked Sendable {
 
     func thumbnail(id: String, size: Int) async throws -> AssetPayload {
         let i = try index(id)
+        if thumbDelayMs > 0, size <= 1024 { try await Task.sleep(nanoseconds: UInt64(thumbDelayMs) * 1_000_000) }
         let it = item(i)
         return AssetPayload(body: .data(Data(Placeholder.svg(label: it.type == .video ? "▶ \(i)" : "\(i)", seed: id,
                                                               width: size, height: size).utf8)),

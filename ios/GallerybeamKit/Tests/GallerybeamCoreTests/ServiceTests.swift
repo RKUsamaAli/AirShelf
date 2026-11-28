@@ -175,6 +175,17 @@ final class ServiceTests: XCTestCase {
         XCTAssertNotEqual(jpeg.header("ETag"), heic.header("ETag"))
     }
 
+    func testScreenSizedImage() async throws {
+        let r = await get("/image/m5", ["v": "v5", "max": "1600"])
+        XCTAssertEqual(r.status, 200)
+        XCTAssertEqual(String(data: try XCTUnwrap(r.bodyData), encoding: .utf8), "thumb-m5-2048", "rounds up to 2048")
+        XCTAssertEqual(r.header("Cache-Control"), "public, max-age=31536000, immutable")
+        XCTAssertEqual(GallerybeamService.displaySize("100"), 1280)
+        XCTAssertEqual(GallerybeamService.displaySize("9000"), 2560)
+        let original = await get("/image/m5", ["v": "v5"])
+        XCTAssertEqual(String(data: try XCTUnwrap(original.bodyData), encoding: .utf8), "orig", "without max: the original")
+    }
+
     func testVideoRanges() async throws {
         var r = await get("/video/m0", ["v": "v0"], headers: ["Range": "bytes=100-199"])
         XCTAssertEqual(r.status, 206)

@@ -138,8 +138,16 @@ export const api = {
 export const urls = {
   thumb: (id: string, version: string | null, size = 300) => `/thumb/${enc(id)}?v=${enc(version ?? '0')}&size=${size}`,
   image: (item: MediaItem) => `/image/${enc(item.id)}?v=${enc(item.version)}`,
+  /** A version sized for this screen: quick, and on the device even when the original is in the cloud. */
+  display: (item: MediaItem) => `/image/${enc(item.id)}?v=${enc(item.version)}&max=${displayMax()}`,
   video: (item: MediaItem, compat: boolean) => `/video/${enc(item.id)}?v=${enc(item.version)}&compat=${compat ? 1 : 0}`,
   download: (item: MediaItem) => `/download/${enc(item.id)}`,
+}
+
+/** Long side of the screen in device pixels, in the sizes the server makes. */
+export function displayMax(): number {
+  const px = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1)
+  return px <= 1280 ? 1280 : px <= 2048 ? 2048 : 2560
 }
 
 /** True when this browser can decode HEVC in MP4 (Safari, some Edge/Chrome builds with hardware support). */

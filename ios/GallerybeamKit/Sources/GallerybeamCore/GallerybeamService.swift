@@ -159,6 +159,16 @@ public final class GallerybeamService: @unchecked Sendable {
             let payload = try await library.thumbnail(id: parts[1], size: size)
             return Self.send(payload, req: req, versioned: req.query["v"] != nil, etag: etag)
 
+        case (2, "image") where req.query["max"] != nil:
+            // Screen-sized version (what the viewer shows): fast, small, and
+            // available on the device even when the original is only in the cloud.
+            guard isRead else { return .error(405, "method_not_allowed") }
+            let size = Self.displaySize(req.query["max"])
+            let etag = Self.etag(id: parts[1], version: req.query["v"], variant: "d\(size)")
+            if let hit = Self.notModified(req, etag: etag) { return hit }
+            let payload = try await library.thumbnail(id: parts[1], size: size)
+            return Self.send(payload, req: req, versioned: req.query["v"] != nil, etag: etag)
+
         case (2, "image"):
             guard isRead else { return .error(405, "method_not_allowed") }
             let heic = Self.acceptsHEIC(req.header("accept"))
@@ -262,6 +272,14 @@ public final class GallerybeamService: @unchecked Sendable {
             limit = min(n, maxLimit)
         }
         return (type, offset, limit)
+    }
+
+    /// Screen sizes for the viewer: 1280, 2048 or 2560 px on the long side.
+    public static let displaySizes = [1280, 2048, 2560]
+
+    static func displaySize(_ raw: String?) -> Int {
+        let requested = min(max(Int(raw ?? "") ?? 2048, 1), 2560)
+        return displaySizes.first { $0 >= requested } ?? 2560
     }
 
     static func thumbSize(_ raw: String?) -> Int {

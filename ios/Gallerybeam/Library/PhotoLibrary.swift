@@ -31,7 +31,7 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
     private let lock = NSLock()
     private var fetchCache: [String: PHFetchResult<PHAsset>] = [:]
     private var resourceInfo: [String: (name: String?, mime: String)] = [:]
-    private let thumbLimiter = AsyncLimiter(limit: 4)
+    private let thumbLimiter = AsyncLimiter(limit: 6)
     private let imageLimiter = AsyncLimiter(limit: 3)
     /// Set once in init; never changes.
     private(set) var videos: VideoPreparer!
@@ -255,22 +255,83 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
         let a = try asset(id)
         let key = "thumb-\(id)-\(Self.version(of: a))-\(size).jpg"
         if let data = thumbCache.data(for: key) { return AssetPayload(body: .data(data), mime: "image/jpeg") }
-        let quality = options.thumbnailQuality
+        // Screen-sized images (the viewer) get a higher quality than grid thumbnails.
+        let quality = size > 1024 ? 0.85 : options.thumbnailQuality
+        let started = Date()
         let data: Data = try await thumbLimiter.run {
-            let image = try await self.requestImage(a, size: size)
+            let image = try await self.bestImage(a, size: size)
             guard let jpeg = image.jpegData(compressionQuality: quality) else {
                 throw LibraryError.unavailable("thumbnail encoding failed")
             }
             return jpeg
         }
+        Self.logIfSlow("image \(size)px", since: started)
         thumbCache.store(data, for: key)
         return AssetPayload(body: .data(data), mime: "image/jpeg")
+    }
+
+    /// An image about `size` px on the long side. Uses what's already on the
+    /// device first (with "Optimize iPhone Storage", that's a screen-sized
+    /// copy), so it's quick even when iCloud can't be reached, e.g. over
+    /// mobile data while the iPhone is a hotspot. Goes to iCloud only when the
+    /// local copy is much smaller than asked, and falls back to the local copy
+    /// if that fails.
+    private func bestImage(_ a: PHAsset, size: Int) async throws -> UIImage {
+        let local = await localImage(a, size: size)
+        if let local, Self.pixels(local) >= CGFloat(size) * 0.6 { return local }
+        do {
+            return try await requestImage(a, size: size)
+        } catch {
+            if let local { return local }
+            throw error
+        }
+    }
+
+    /// Best image available without the network, or nil.
+    private func localImage(_ a: PHAsset, size: Int) async -> UIImage? {
+        let o = PHImageRequestOptions()
+        o.deliveryMode = .opportunistic
+        o.resizeMode = .fast
+        o.isNetworkAccessAllowed = false
+        o.isSynchronous = false
+        let manager = imageManager
+        let target = CGSize(width: size, height: size)
+        return await withCheckedContinuation { cont in
+            let once = Once()
+            let best = ImageBox()
+            let id = manager.requestImage(for: a, targetSize: target, contentMode: .aspectFit, options: o) { image, info in
+                if let image { best.set(image) }
+                // A low-resolution version may come first; wait for the final one.
+                if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
+                guard once.claim() else { return }
+                cont.resume(returning: best.get())
+            }
+            // If only a low-resolution version ever arrives, use what we have.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                guard once.claim() else { return }
+                manager.cancelImageRequest(id)
+                cont.resume(returning: best.get())
+            }
+        }
+    }
+
+    private static func pixels(_ image: UIImage) -> CGFloat {
+        max(image.size.width, image.size.height) * image.scale
+    }
+
+    /// Shows slow PhotoKit work in Xcode's console, to tell slow iCloud
+    /// downloads apart from network problems.
+    static func logIfSlow(_ what: String, since start: Date) {
+        let seconds = Date().timeIntervalSince(start)
+        if seconds > 3 { print("Gallerybeam: slow \(what): \(String(format: "%.1f", seconds)) s") }
     }
 
     func image(id: String, acceptsHEIC: Bool) async throws -> AssetPayload {
         let a = try asset(id)
         guard a.mediaType == .image else { throw LibraryError.notFound }
+        let started = Date()
         let (data, uti) = try await imageLimiter.run { try await self.requestImageData(a) }
+        Self.logIfSlow("original photo", since: started)
         let mime = UTType(uti)?.preferredMIMEType ?? "application/octet-stream"
         let isHEIC = uti == UTType.heic.identifier || uti == UTType.heif.identifier
         if !options.autoConvert || ImageConverter.browserSafe.contains(uti) || (isHEIC && acceptsHEIC) {
@@ -385,6 +446,14 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
     }
 }
 
+/// The latest image PhotoKit delivered, shared between callbacks.
+final class ImageBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var image: UIImage?
+    func set(_ i: UIImage) { lock.locked { image = i } }
+    func get() -> UIImage? { lock.locked { image } }
+}
+
 /// Makes sure a continuation is resumed only once, whatever PhotoKit does.
 final class Once: @unchecked Sendable {
     private let lock = NSLock()
@@ -399,7 +468,12 @@ final class Once: @unchecked Sendable {
 }
 
 /// Limits how many expensive operations run at once (thumbnail rendering
-/// for five viewers scrolling quickly would otherwise spike memory).
+/// for several viewers scrolling quickly would otherwise spike memory).
+///
+/// Waiting work is served newest first: after fast scrolling, what's on
+/// screen now (and the photo just opened) goes ahead of requests for tiles
+/// that have already scrolled away. Work whose browser has already given up
+/// (the task was cancelled) is skipped.
 actor AsyncLimiter {
     private let limit: Int
     private var running = 0
@@ -410,6 +484,7 @@ actor AsyncLimiter {
     func run<T: Sendable>(_ work: @Sendable () async throws -> T) async throws -> T {
         await acquire()
         defer { release() }
+        try Task.checkCancellation()
         return try await work()
     }
 
@@ -425,7 +500,7 @@ actor AsyncLimiter {
         if waiters.isEmpty {
             running -= 1
         } else {
-            waiters.removeFirst().resume()
+            waiters.removeLast().resume() // newest first
         }
     }
 }
