@@ -313,6 +313,15 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
         return AssetPayload(body: .data(data), mime: UTType(uti)?.preferredMIMEType ?? i.mime, filename: name)
     }
 
+    /// These items, newest first; ids that no longer exist are skipped.
+    func items(ids: [String]) async throws -> [MediaItem] {
+        let identifiers = ids.compactMap(MediaID.decode)
+        guard !identifiers.isEmpty else { return [] }
+        let o = fetchOptions(type: nil)
+        let fetch = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: o)
+        return fetch.objects(at: IndexSet(integersIn: 0..<fetch.count)).map(item)
+    }
+
     // MARK: PhotoKit requests
 
     private func requestImage(_ a: PHAsset, size: Int) async throws -> UIImage {
