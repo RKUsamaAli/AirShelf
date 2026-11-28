@@ -306,22 +306,59 @@ h2 {
   display: none;
 }
 
-.banner {
+/* Connection lost: pinned above everything, on every page and in the viewer. */
+.offline-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 300;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  margin: 16px 28px 0;
-  padding: 12px 14px;
-  border: 1px solid var(--warn-line);
-  border-radius: var(--radius);
+  padding: 10px 16px;
+  padding-top: max(10px, env(safe-area-inset-top));
   background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn-line);
   color: var(--text);
   font-size: 13.5px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
 }
-.banner svg {
+.offline-bar > svg {
   color: var(--warn);
   flex: none;
-  margin-top: 1px;
+}
+.offline-bar > span:first-of-type {
+  flex: 1;
+}
+.offline-bar-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.offline-bar .spinner.small {
+  border-color: var(--warn-line);
+  border-top-color: var(--warn);
+}
+/* Everything that sits at the top moves down by the bar's height. */
+html.is-offline body {
+  padding-top: var(--offline-h, 0px);
+}
+html.is-offline .sidebar,
+html.is-offline .viewer,
+html.is-offline .drawer {
+  top: var(--offline-h, 0px);
+}
+html.is-offline .page-head {
+  top: var(--offline-h, 0px);
+}
+.device.is-offline {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+}
+.device.is-offline .device-status {
+  color: var(--warn);
 }
 
 /* ---------- Page header ---------- */
@@ -1100,9 +1137,6 @@ h2 {
     margin-left: 20px;
     margin-right: 20px;
   }
-  .banner {
-    margin: 12px 20px 0;
-  }
   /* Narrow sidebar: the appearance switch keeps its words, drops the icons. */
   .segmented button svg {
     display: none;
@@ -1207,8 +1241,14 @@ h2 {
     margin-left: 14px;
     margin-right: 14px;
   }
-  .banner {
-    margin: 10px 14px 0;
+  html.is-offline .topbar {
+    top: var(--offline-h, 0px);
+  }
+  html.is-offline .page-head {
+    top: calc(var(--topbar-h) + env(safe-area-inset-top) + var(--offline-h, 0px));
+  }
+  .offline-bar-retry {
+    display: none;
   }
   .viewer-bar .btn span.label-long {
     display: none;

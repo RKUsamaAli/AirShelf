@@ -109,6 +109,10 @@ final class SyntheticLibrary: MediaLibrary, @unchecked Sendable {
         return AssetPayload(body: .file(sampleVideo), mime: "video/mp4")
     }
 
+    func items(ids: [String]) async throws -> [MediaItem] {
+        ids.compactMap { try? index($0) }.sorted().map(item)
+    }
+
     func original(id: String) async throws -> AssetPayload {
         let i = try index(id)
         let it = item(i)

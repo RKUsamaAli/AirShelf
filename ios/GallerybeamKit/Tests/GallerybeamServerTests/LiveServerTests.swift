@@ -99,4 +99,5 @@ private final class OneVideoLibrary: MediaLibrary, @unchecked Sendable {
         return AssetPayload(body: .file(file), mime: "video/mp4")
     }
     func original(id: String) async throws -> AssetPayload { try await video(id: id, compatible: false) }
+    func items(ids: [String]) async throws -> [MediaItem] { [] }
 }

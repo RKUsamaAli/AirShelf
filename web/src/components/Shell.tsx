@@ -81,15 +81,6 @@ export function Shell({ info, online, route, children }: ShellProps) {
       </header>
 
       <div class="main">
-        {!online && (
-          <div class="banner" role="alert">
-            <Icon name="wifi" size={18} />
-            <div>
-              <strong>Can't reach the sharing device.</strong> Keep Gallerybeam open on it and stay on the same network.
-              Saved items still play.
-            </div>
-          </div>
-        )}
         {children}
       </div>
 
@@ -157,6 +148,42 @@ function SidebarBody({ info, online, route, items, usage }: { info: Info | null;
         </dl>
         <p class="foot-note">Private and local: everything stays on your local network.</p>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Pinned to the top of the window, above every page and the viewer, for as
+ * long as the sharing device can't be reached. Its height is published as
+ * --offline-h so sticky headers and overlays move down to make room.
+ */
+export function OfflineBar({ name }: { name?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const root = document.documentElement
+    const el = ref.current
+    if (!el) return
+    const set = () => root.style.setProperty('--offline-h', `${el.offsetHeight}px`)
+    set()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(set) : null
+    ro?.observe(el)
+    root.classList.add('is-offline')
+    return () => {
+      ro?.disconnect()
+      root.classList.remove('is-offline')
+      root.style.removeProperty('--offline-h')
+    }
+  }, [])
+  return (
+    <div class="offline-bar" role="alert" ref={ref}>
+      <Icon name="wifi" size={18} />
+      <span>
+        <strong>Can't reach {name ?? 'the sharing device'}.</strong> Keep Gallerybeam open on it and stay on the same
+        network. Saved items still play.
+      </span>
+      <span class="offline-bar-retry" aria-hidden="true">
+        <span class="spinner small" /> Reconnecting
+      </span>
     </div>
   )
 }

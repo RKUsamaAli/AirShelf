@@ -11,7 +11,7 @@ import { Viewer } from './components/Viewer'
 import { Folders, Breadcrumbs } from './components/Folders'
 import { Offline } from './components/Offline'
 import { PinScreen } from './components/PinScreen'
-import { Shell, PageHeader, ThemeSwitch } from './components/Shell'
+import { Shell, PageHeader, ThemeSwitch, OfflineBar } from './components/Shell'
 import { Mark } from './components/Icon'
 import './styles.css'
 
@@ -72,9 +72,12 @@ function App() {
   // While the sharing device is unreachable only saved items can work.
   const route: Route = auth === 'unreachable' && loc.route.page !== 'offline' ? { page: 'offline' } : loc.route
   return (
-    <Shell info={info} online={online && auth !== 'unreachable'} route={route}>
-      <Page route={route} view={loc.view} info={info} />
-    </Shell>
+    <>
+      {(!online || auth === 'unreachable') && <OfflineBar name={info?.name} />}
+      <Shell info={info} online={online && auth !== 'unreachable'} route={route}>
+        <Page route={route} view={loc.view} info={info} />
+      </Shell>
+    </>
   )
 }
 

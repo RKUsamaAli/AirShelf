@@ -71,13 +71,13 @@ final class AuthTests: XCTestCase {
     func testAccessByTokenCookieAndKick() {
         let auth = AuthManager(token: "tok", pin: "1234")
         XCTAssertEqual(auth.access(for: CoreRequest(path: "/api/info")), .denied)
-        XCTAssertEqual(auth.access(for: CoreRequest(path: "/api/info", query: ["t": "tok"])), .token)
-        XCTAssertEqual(auth.access(for: CoreRequest(path: "/api/info", headers: ["X-Gallerybeam-Token": "tok"])), .token)
+        XCTAssertEqual(auth.access(for: CoreRequest(path: "/api/info", query: ["t": "tok"])), .token(auth.currentShares[0]))
+        XCTAssertEqual(auth.access(for: CoreRequest(path: "/api/info", headers: ["X-Gallerybeam-Token": "tok"])), .token(auth.currentShares[0]))
         XCTAssertEqual(auth.access(for: CoreRequest(path: "/api/info", query: ["t": "nope"])), .denied)
 
-        guard case .ok(let sid) = auth.signIn(pin: nil, token: "tok", userAgent: "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) Safari/604.1", ip: "10.0.0.5") else { return XCTFail() }
+        guard case .ok(let sid, _) = auth.signIn(pin: nil, token: "tok", userAgent: "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) Safari/604.1", ip: "10.0.0.5") else { return XCTFail() }
         let req = CoreRequest(path: "/api/info", headers: ["Cookie": "a=b; gallerybeam_session=\(sid)"], remoteIP: "10.0.0.5")
-        XCTAssertEqual(auth.access(for: req), .session(sid))
+        XCTAssertEqual(auth.access(for: req), .session(sid, auth.currentShares[0]))
         XCTAssertEqual(auth.devices.first?.name, "iPad · Safari")
 
         auth.record(session: sid, bytes: 500)
@@ -175,5 +175,86 @@ final class ClientFilterTests: XCTestCase {
         XCTAssertEqual(refused.status, 403)
         let refusedPage = await service.handle(CoreRequest(path: "/", remoteIP: "100.64.3.9"))
         XCTAssertEqual(refusedPage.status, 403)
+    }
+}
+
+
+final class ConnectionTests: XCTestCase {
+    func makeService() throws -> (GallerybeamService, AuthManager) {
+        let all = ShareGrant(id: "all", name: "Everything", token: "tok-all", pin: "1111")
+        let ali = ShareGrant(id: "ali", name: "Ali", token: "tok-ali", pin: "2222", scope: .items(["m5", "m6", "m0"]))
+        let off = ShareGrant(id: "off", name: "Sara", token: "tok-off", pin: "3333", scope: .items(["m7"]), enabled: false)
+        let auth = AuthManager(shares: [all, ali, off])
+        return (GallerybeamService(library: try TestLibrary(), auth: auth, staticFiles: nil), auth)
+    }
+
+    func json(_ r: CoreResponse) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(r.bodyData)) as? [String: Any])
+    }
+
+    func testScopedConnectionSeesOnlyItsItems() async throws {
+        let (service, _) = try makeService()
+        let q = ["t": "tok-ali"]
+        let info = try json(await service.handle(CoreRequest(path: "/api/info", query: q)))
+        XCTAssertEqual(info["images"] as? Int, 2)
+        XCTAssertEqual(info["videos"] as? Int, 1)
+        XCTAssertEqual(info["shareName"] as? String, "Ali")
+        XCTAssertEqual(info["scope"] as? String, "selection")
+
+        let page = try json(await service.handle(CoreRequest(path: "/api/media", query: q)))
+        XCTAssertEqual(Set((page["items"] as? [[String: Any]])?.compactMap { $0["id"] as? String } ?? []), ["m0", "m5", "m6"])
+        XCTAssertEqual(page["total"] as? Int, 3)
+
+        let allowed = await service.handle(CoreRequest(path: "/thumb/m5", query: q))
+        XCTAssertEqual(allowed.status, 200)
+        for path in ["/thumb/m9", "/image/m9", "/download/m9", "/video/m1"] {
+            let r = await service.handle(CoreRequest(path: path, query: q))
+            XCTAssertEqual(r.status, 404, "\(path) must be hidden from this connection")
+        }
+        let folders = try json(await service.handle(CoreRequest(path: "/api/folders", query: q)))
+        XCTAssertEqual((folders["folders"] as? [Any])?.count, 0)
+        let album = await service.handle(CoreRequest(path: "/api/folders/alb/media", query: q))
+        XCTAssertEqual(album.status, 404)
+    }
+
+    func testEverythingConnectionSeesAll() async throws {
+        let (service, _) = try makeService()
+        let info = try json(await service.handle(CoreRequest(path: "/api/info", query: ["t": "tok-all"])))
+        XCTAssertEqual(info["images"] as? Int, 250)
+        XCTAssertEqual(info["scope"] as? String, "all")
+    }
+
+    func testPinPicksTheConnectionAndOffIsRefused() async throws {
+        let (service, auth) = try makeService()
+        let ok = await service.handle(CoreRequest(method: "POST", path: "/api/auth", body: Data(#"{"pin":"2222"}"#.utf8)))
+        XCTAssertEqual(ok.status, 200)
+        let cookie = String(try XCTUnwrap(ok.header("Set-Cookie")).split(separator: ";")[0])
+        let info = try json(await service.handle(CoreRequest(path: "/api/info", headers: ["Cookie": cookie])))
+        XCTAssertEqual(info["shareName"] as? String, "Ali")
+        XCTAssertEqual(auth.devices.first?.shareID, "ali")
+
+        // A turned-off connection: its PIN doesn't work, its link says so.
+        let offPin = await service.handle(CoreRequest(method: "POST", path: "/api/auth", body: Data(#"{"pin":"3333"}"#.utf8)))
+        XCTAssertEqual(offPin.status, 401)
+        let offLink = await service.handle(CoreRequest(path: "/api/info", query: ["t": "tok-off"]))
+        XCTAssertEqual(offLink.status, 403)
+        XCTAssertEqual(try json(offLink)["error"] as? String, "share_off")
+
+        // Turning Ali off ends the open session too; removing it drops the device.
+        var shares = auth.currentShares
+        shares[1].enabled = false
+        auth.setShares(shares)
+        let afterOff = await service.handle(CoreRequest(path: "/api/info", headers: ["Cookie": cookie]))
+        XCTAssertEqual(afterOff.status, 403)
+        auth.setShares(shares.filter { $0.id != "ali" })
+        XCTAssertTrue(auth.devices.isEmpty)
+        let afterRemove = await service.handle(CoreRequest(path: "/api/info", headers: ["Cookie": cookie]))
+        XCTAssertEqual(afterRemove.status, 401)
+    }
+
+    func testUniquePIN() {
+        let used: Set<String> = Set((0..<9990).map { String(format: "%04d", $0) })
+        let pin = AuthManager.uniquePIN(avoiding: used)
+        XCTAssertFalse(used.contains(pin))
     }
 }
