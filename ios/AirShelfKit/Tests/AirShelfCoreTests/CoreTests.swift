@@ -146,3 +146,34 @@ final class DiskCacheTests: XCTestCase {
         XCTAssertNil(cache.lookup("a.jpg"))
     }
 }
+
+final class ClientFilterTests: XCTestCase {
+    func testOnlyHotspotAndWiFiSubnets() {
+        let hotspot = LocalAddress(interface: "bridge100", ip: "172.20.10.1", kind: .hotspot, netmask: "255.255.255.240")
+        let wifi = LocalAddress(interface: "en0", ip: "192.168.1.20", kind: .wifi, netmask: "255.255.255.0")
+        let filter = ClientFilter(networks: [hotspot, wifi])
+        XCTAssertTrue(filter.allows("172.20.10.2"))
+        XCTAssertTrue(filter.allows("172.20.10.14"))
+        XCTAssertFalse(filter.allows("172.20.10.17"), "outside the /28")
+        XCTAssertTrue(filter.allows("192.168.1.99"))
+        XCTAssertTrue(filter.allows("::ffff:192.168.1.99"))
+        XCTAssertFalse(filter.allows("10.44.0.7"), "carrier network")
+        XCTAssertFalse(filter.allows("8.8.8.8"))
+        XCTAssertFalse(filter.allows(nil))
+        XCTAssertTrue(filter.allows("127.0.0.1"))
+        filter.update([])
+        XCTAssertFalse(filter.allows("172.20.10.2"))
+    }
+
+    func testServiceRefusesOtherNetworks() async throws {
+        let filter = ClientFilter(networks: [LocalAddress(interface: "bridge100", ip: "172.20.10.1", kind: .hotspot, netmask: "255.255.255.240")])
+        let service = AirShelfService(library: try TestLibrary(), auth: AuthManager(token: "tok", pin: "1234"),
+                                      staticFiles: nil, clientFilter: filter)
+        let ok = await service.handle(CoreRequest(path: "/api/info", query: ["t": "tok"], remoteIP: "172.20.10.3"))
+        XCTAssertEqual(ok.status, 200)
+        let refused = await service.handle(CoreRequest(path: "/api/info", query: ["t": "tok"], remoteIP: "100.64.3.9"))
+        XCTAssertEqual(refused.status, 403)
+        let refusedPage = await service.handle(CoreRequest(path: "/", remoteIP: "100.64.3.9"))
+        XCTAssertEqual(refusedPage.status, 403)
+    }
+}

@@ -9,6 +9,8 @@ public final class AirShelfService: @unchecked Sendable {
     public let staticFiles: StaticFiles?
     public let appVersion: String
     public let idleTimeoutMinutes: Int
+    /// When set, requests from clients it refuses get 403 (e.g. cellular).
+    public let clientFilter: ClientFilter?
 
     private let now: @Sendable () -> Date
     private let lock = NSLock()
@@ -19,8 +21,9 @@ public final class AirShelfService: @unchecked Sendable {
     public static let thumbSizes = [160, 300, 600, 1024]
 
     public init(library: MediaLibrary, auth: AuthManager = AuthManager(), staticFiles: StaticFiles?,
-                appVersion: String = "1.0", idleTimeoutMinutes: Int = 30,
+                appVersion: String = "1.0", idleTimeoutMinutes: Int = 30, clientFilter: ClientFilter? = nil,
                 now: @escaping @Sendable () -> Date = { Date() }) {
+        self.clientFilter = clientFilter
         self.library = library
         self.auth = auth
         self.staticFiles = staticFiles
@@ -60,6 +63,7 @@ public final class AirShelfService: @unchecked Sendable {
     }
 
     private func route(_ req: CoreRequest) async -> CoreResponse {
+        if let clientFilter, !clientFilter.allows(req.remoteIP) { return .error(403, "forbidden_network") }
         let parts = req.path.split(separator: "/").map(String.init)
         let isRead = req.method == "GET" || req.method == "HEAD"
 

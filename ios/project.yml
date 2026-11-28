@@ -1,0 +1,85 @@
+# XcodeGen spec for the AirShelf iOS app. Generate the Xcode project with:
+#   brew install xcodegen
+#   cd ios && xcodegen
+# then open AirShelf.xcodeproj. See docs/BUILD-MAC.md.
+name: AirShelf
+options:
+  bundleIdPrefix: com.rkusamaali
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Pick your team in Xcode (Signing & Capabilities), or set it here.
+    DEVELOPMENT_TEAM: ""
+
+packages:
+  AirShelfKit:
+    path: AirShelfKit
+
+targets:
+  AirShelf:
+    type: application
+    platform: iOS
+    sources:
+      - path: AirShelf
+        excludes:
+          - "WebClient"
+          - "WebClient/**"
+          - "Info.plist"
+      # The web gallery, built by `npm run build` in web/. Copied as a folder
+      # so index.html and assets/ keep their paths inside the app bundle.
+      - path: AirShelf/WebClient
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: AirShelfKit
+        product: AirShelfCore
+      - package: AirShelfKit
+        product: AirShelfServer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rkusamaali.airshelf
+        PRODUCT_NAME: AirShelf
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: AirShelf/Info.plist
+      properties:
+        CFBundleDisplayName: AirShelf
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSPhotoLibraryUsageDescription: AirShelf shows your photos and videos to browsers on your Personal Hotspot or Wi-Fi while you share. It never changes or uploads anything.
+        NSLocalNetworkUsageDescription: AirShelf runs a small web server so devices on your hotspot or Wi-Fi can open your gallery in their browser.
+        ITSAppUsesNonExemptEncryption: false
+
+schemes:
+  AirShelf:
+    build:
+      targets:
+        AirShelf: all
+    run:
+      config: Debug
+    archive:
+      config: Release

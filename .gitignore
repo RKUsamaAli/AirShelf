@@ -9,3 +9,4 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 web/test-results/
+ios/AirShelf/Info.plist

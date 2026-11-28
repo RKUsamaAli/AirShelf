@@ -19,11 +19,60 @@ public struct LocalAddress: Sendable, Equatable {
     public var interface: String
     public var ip: String
     public var kind: Kind
+    /// Dotted netmask, e.g. "255.255.255.240" for the iPhone hotspot.
+    public var netmask: String
 
-    public init(interface: String, ip: String, kind: Kind) {
+    public init(interface: String, ip: String, kind: Kind, netmask: String = "255.255.255.0") {
         self.interface = interface
         self.ip = ip
         self.kind = kind
+        self.netmask = netmask
+    }
+
+    /// True when `remote` is on this address's subnet.
+    public func contains(_ remote: String) -> Bool {
+        guard let a = IPv4.parse(ip), let m = IPv4.parse(netmask), let r = IPv4.parse(IPv4.unmapped(remote)) else { return false }
+        return a & m == r & m
+    }
+}
+
+public enum IPv4 {
+    public static func parse(_ s: String) -> UInt32? {
+        let p = s.split(separator: ".", omittingEmptySubsequences: false)
+        guard p.count == 4 else { return nil }
+        var v: UInt32 = 0
+        for part in p {
+            guard let n = UInt32(part), n <= 255 else { return nil }
+            v = v << 8 | n
+        }
+        return v
+    }
+
+    /// "::ffff:1.2.3.4" -> "1.2.3.4".
+    public static func unmapped(_ s: String) -> String {
+        s.lowercased().hasPrefix("::ffff:") ? String(s.dropFirst(7)) : s
+    }
+}
+
+/// Decides which clients may talk to the server: only devices on the
+/// hotspot or Wi-Fi subnets (and the phone itself). Anything arriving over
+/// cellular or VPN is refused. Refresh it when interfaces change.
+public final class ClientFilter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var networks: [LocalAddress]
+
+    public init(networks: [LocalAddress] = NetworkInterfaces.localAddresses()) {
+        self.networks = networks
+    }
+
+    public func update(_ networks: [LocalAddress]) {
+        lock.locked { self.networks = networks }
+    }
+
+    public func allows(_ remoteIP: String?) -> Bool {
+        guard let ip = remoteIP.map(IPv4.unmapped) else { return false }
+        if ip == "127.0.0.1" { return true }
+        return lock.locked { networks.contains { $0.contains(ip) } }
     }
 }
 
@@ -52,7 +101,17 @@ public enum NetworkInterfaces {
             #endif
             guard getnameinfo(addr, len, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
             let ip = String(cString: host)
-            if let a = classify(interface: name, ip: ip) { result.append(a) }
+            var mask = "255.255.255.0"
+            if let nm = ifa.pointee.ifa_netmask {
+                // Read the bytes directly: on Darwin the netmask's sa_family is
+                // often 0, which getnameinfo rejects.
+                let raw = nm.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
+                if raw != 0 { mask = "\(raw >> 24 & 255).\(raw >> 16 & 255).\(raw >> 8 & 255).\(raw & 255)" }
+            }
+            if var a = classify(interface: name, ip: ip) {
+                a.netmask = mask
+                result.append(a)
+            }
         }
         return sorted(result)
     }
