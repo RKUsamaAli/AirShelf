@@ -382,3 +382,45 @@ test('select several items and download them one by one', async () => {
   assert.deepEqual(page.errors, [])
   await page.context().close()
 })
+
+test('TV remote: arrow keys reach every control, OK opens, Back closes', async () => {
+  const page = await newPage(browser, {
+    viewport: { width: 1920, height: 1080 },
+    userAgent: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) 94.0.4606.31/7.0 TV Safari/537.36',
+  })
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('tv')), true)
+  // The first photo is selected straight away, so the remote works at once.
+  await page.waitForFunction(() => document.activeElement?.dataset?.index === '0')
+  const focused = () => page.evaluate(() => {
+    const a = document.activeElement
+    return a?.dataset?.index ? `tile:${a.dataset.index}` : (a?.textContent ?? '').trim()
+  })
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await focused(), 'tile:1')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft') // past the grid's edge, into the sidebar
+  assert.match(await focused(), /Photos/)
+  await page.keyboard.press('ArrowDown')
+  assert.match(await focused(), /Videos/)
+  await page.keyboard.press('ArrowRight') // back into the grid
+  assert.match(await focused(), /^tile:/)
+  // Up from the first row reaches the header's Select button.
+  await page.evaluate(() => document.querySelector('.tile[data-index="0"]').focus())
+  await page.keyboard.press('ArrowUp')
+  assert.match(await focused(), /Select/)
+  await page.keyboard.press('ArrowDown')
+  assert.match(await focused(), /^tile:/)
+  // OK opens the photo; Samsung's Back key (10009) closes it.
+  const opened = Number((await focused()).replace('tile:', ''))
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('.viewer')
+  await page.waitForFunction((n) => document.querySelector('.viewer-title')?.textContent.includes(`${n} / 34`), opened + 1)
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction((n) => document.querySelector('.viewer-title')?.textContent.includes(`${n} / 34`), opened + 2)
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { keyCode: 10009, bubbles: true })))
+  await page.waitForSelector('.viewer', { state: 'detached' })
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})

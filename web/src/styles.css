@@ -1453,6 +1453,34 @@ html.is-offline .page-head {
   }
 }
 
+/* ---------- TV mode (TV browsers, remote control) ---------- */
+
+html.tv {
+  font-size: 18px;
+}
+/* A thick, high-contrast ring shows where the remote is, from across the room. */
+html.tv :focus {
+  outline: 4px solid var(--accent);
+  outline-offset: 3px;
+}
+html.tv .tile:focus {
+  outline: 5px solid var(--accent);
+  outline-offset: -5px;
+  z-index: 2;
+}
+html.tv .tile:focus .lazy img {
+  filter: brightness(1.08);
+}
+html.tv .nav a {
+  min-height: 52px;
+  font-size: 18px;
+}
+html.tv .viewer .icon-btn,
+html.tv .nav-btn {
+  width: 56px;
+  height: 56px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

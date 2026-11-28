@@ -11,7 +11,10 @@ struct ConnectionDetailView: View {
 
     @EnvironmentObject private var store: ConnectionStore
     @EnvironmentObject private var sharing: SharingController
+    @EnvironmentObject private var wifi: WiFiDetails
     @Environment(\.dismiss) private var dismiss
+    /// Which QR code is showing: 0 = join Wi-Fi, 1 = open the gallery.
+    @State private var qrStep = 0
     @State private var name = ""
     @State private var editingItems = false
     @State private var confirmReset = false
@@ -29,8 +32,8 @@ struct ConnectionDetailView: View {
         .navigationTitle(store.connection(connectionID)?.name ?? "Connection")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if isNew {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                if isNew { Button("Done") { dismiss() } }
             }
         }
         .onAppear { name = store.connection(connectionID)?.name ?? "" }
@@ -116,15 +119,30 @@ struct ConnectionDetailView: View {
         Section {
             if sharing.isSharing {
                 VStack(spacing: 12) {
-                    QRCodeView(text: sharing.link(for: c))
+                    // Two steps when Wi-Fi details are set: join the network, then open the gallery.
+                    // (A QR code holds one thing, so they can't be combined.)
+                    if wifi.isConfigured {
+                        Picker("QR code", selection: $qrStep) {
+                            Text("1  Join Wi-Fi").tag(0)
+                            Text("2  Open gallery").tag(1)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    let showWiFi = wifi.isConfigured && qrStep == 0
+                    QRCodeView(text: showWiFi ? WiFiQR.payload(ssid: wifi.name, password: wifi.password) : sharing.link(for: c))
                         .frame(width: 184, height: 184)
                         .padding(12)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08)))
-                        .accessibilityLabel("QR code for \(c.name)")
-                    Text("Scan with the other device's camera")
+                        .accessibilityLabel(showWiFi ? "QR code to join \(wifi.name)" : "QR code for \(c.name)")
+                    Text(showWiFi ? "Scan to join “\(wifi.name)”, then switch to step 2" : "Scan with the other device's camera to open the gallery")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    if showWiFi {
+                        Button("Next: open gallery") { qrStep = 1 }
+                            .font(.subheadline.weight(.semibold))
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)

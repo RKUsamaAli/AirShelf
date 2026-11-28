@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var sharing: SharingController
+    @EnvironmentObject private var wifi: WiFiDetails
     @State private var portText = ""
 
     private var version: String {
@@ -20,6 +21,14 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
+            }
+
+            Section(header: Text("Wi-Fi QR code"),
+                    footer: Text("Adds a “Join Wi-Fi” QR code before each connection's link, so guests can join and then open the gallery. For Personal Hotspot, the name is your iPhone's name (Settings › General › About › Name) and the password is in Settings › Personal Hotspot. The password stays on this iPhone.")) {
+                TextField("Network name", text: $wifi.name)
+                    .textInputAutocapitalization(.never)
+                    .disableAutocorrection(true)
+                SecureField("Password", text: $wifi.password)
             }
 
             Section(header: Text("Sharing"),

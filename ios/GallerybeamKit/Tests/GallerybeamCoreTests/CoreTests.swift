@@ -263,3 +263,13 @@ final class ConnectionTests: XCTestCase {
         XCTAssertFalse(used.contains(pin))
     }
 }
+
+final class WiFiQRTests: XCTestCase {
+    func testPayloads() {
+        XCTAssertEqual(WiFiQR.payload(ssid: "Usama's iPhone", password: "secret123"),
+                       "WIFI:T:WPA;S:Usama's iPhone;P:secret123;;")
+        XCTAssertEqual(WiFiQR.payload(ssid: "a;b,c", password: #"p:a"ss\"#),
+                       #"WIFI:T:WPA;S:a\;b\,c;P:p\:a\"ss\\;;"#)
+        XCTAssertEqual(WiFiQR.payload(ssid: "Open", password: ""), "WIFI:T:nopass;S:Open;;")
+    }
+}

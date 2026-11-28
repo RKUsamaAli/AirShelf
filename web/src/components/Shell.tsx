@@ -6,6 +6,7 @@ import { count, bytes } from '../format'
 import { useTheme, ThemePref } from '../theme'
 import { listSaved, onOfflineChange, storageEstimate } from '../offline'
 import { Icon, Mark, Wordmark } from './Icon'
+import { isBackKey } from '../remote'
 
 declare const __APP_VERSION__: string
 
@@ -226,7 +227,12 @@ function Drawer({ onClose, children }: { onClose: () => void; children: Componen
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     panel.current?.querySelector<HTMLElement>('a, button')?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => {
+      if (isBackKey(e)) {
+        e.preventDefault()
+        onClose()
+      }
+    }
     window.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'

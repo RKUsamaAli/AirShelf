@@ -6,6 +6,7 @@ import { href, navigate, Route, useLocation } from './router'
 import { MediaSource, sourceFor } from './source'
 import { count, month } from './format'
 import './theme'
+import { installRemoteNavigation } from './remote'
 import { Grid } from './components/Grid'
 import { Viewer } from './components/Viewer'
 import { Folders, Breadcrumbs } from './components/Folders'
@@ -259,4 +260,5 @@ function useConnection(enabled: boolean): boolean {
   return online
 }
 
+installRemoteNavigation()
 render(<App />, document.getElementById('app')!)

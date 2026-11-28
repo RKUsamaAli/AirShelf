@@ -4,6 +4,7 @@ import { MediaItem, urls } from '../api'
 import { MediaSource } from '../source'
 import { duration } from '../format'
 import { LazyImg } from './LazyImg'
+import { isTV, moveFocus as moveFocusOnPage } from '../remote'
 
 interface Props {
   source: MediaSource
@@ -23,6 +24,8 @@ const BUFFER_ROWS = 4
 const savedScroll = new Map<string, number>()
 
 function columnsFor(width: number): number {
+  // TVs are watched from the sofa: fewer, bigger photos.
+  if (isTV) return Math.max(3, Math.min(8, Math.round(width / 300)))
   if (width < 360) return 3
   return Math.max(3, Math.min(12, Math.round(width / 170)))
 }
@@ -114,6 +117,14 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopIte
     if (total > 0 && to >= from) source.ensureRange(from, to)
   }, [source, from, to, total, source.attempt])
 
+  // On a TV, select the first photo straight away so the remote works at once.
+  useEffect(() => {
+    if (!isTV || total === 0) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    ref.current?.querySelector<HTMLElement>('[data-index="0"]')?.focus({ preventScroll: true })
+  }, [total > 0])
+
   // Move keyboard focus to a target index after it renders.
   useEffect(() => {
     const t = focusTarget.current
@@ -161,6 +172,12 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopIte
       return
     }
     if (target === null) return
+    // At the grid's left or top edge, hand over to the rest of the page
+    // (sidebar, header buttons), like a TV app.
+    if ((e.key === 'ArrowLeft' && from % cols === 0) || (e.key === 'ArrowUp' && from < cols)) {
+      if (moveFocusOnPage(e.key === 'ArrowLeft' ? 'left' : 'up')) e.preventDefault()
+      return
+    }
     e.preventDefault()
     target = Math.max(0, Math.min(total - 1, target))
     keyIndex.current = target

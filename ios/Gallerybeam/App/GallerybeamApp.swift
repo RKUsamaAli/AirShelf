@@ -5,6 +5,7 @@ struct GallerybeamApp: App {
     @StateObject private var settings: AppSettings
     @StateObject private var store: ConnectionStore
     @StateObject private var sharing: SharingController
+    @StateObject private var wifi = WiFiDetails()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -25,6 +26,7 @@ struct GallerybeamApp: App {
                 .environmentObject(settings)
                 .environmentObject(store)
                 .environmentObject(sharing)
+                .environmentObject(wifi)
                 .tint(Color("AccentColor"))
                 .preferredColorScheme(settings.appearance.colorScheme)
         }
