@@ -5,6 +5,7 @@ import { MediaSource } from '../source'
 import { duration } from '../format'
 import { LazyImg } from './LazyImg'
 import { isTV, moveFocus as moveFocusOnPage } from '../remote'
+import { GridSkeleton } from './Skeleton'
 
 interface Props {
   source: MediaSource
@@ -206,8 +207,8 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopIte
 
   if (source.total === null) {
     return (
-      <div ref={ref} class="grid-status">
-        {source.error ? <RetryBox source={source} /> : <div class="spinner" aria-label="Loading" />}
+      <div ref={ref} class={source.error ? 'grid-status' : 'grid-loading'}>
+        {source.error ? <RetryBox source={source} /> : <GridSkeleton />}
       </div>
     )
   }

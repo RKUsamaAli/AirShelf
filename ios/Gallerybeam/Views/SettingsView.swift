@@ -35,6 +35,7 @@ struct SettingsView: View {
                         Text(wifi.isConfigured ? wifi.name : "Set up").foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
                     }
+                    .contentShape(Rectangle())
                 }
             }
 

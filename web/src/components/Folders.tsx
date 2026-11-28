@@ -5,6 +5,7 @@ import { count } from '../format'
 import { LazyImg } from './LazyImg'
 import { Icon } from './Icon'
 import { PageHeader } from './Shell'
+import { FolderSkeleton, TextSkeleton } from './Skeleton'
 
 /** One level of folders and albums. Only that level is fetched. */
 export function Folders({ parent }: { parent: string | null }) {
@@ -30,9 +31,9 @@ export function Folders({ parent }: { parent: string | null }) {
   return (
     <section>
       <PageHeader
-        title={parent ? here?.name ?? '\u00a0' : 'Albums'}
+        title={parent ? here?.name ?? '' : 'Albums'}
         crumbs={parent ? <Breadcrumbs path={path.slice(0, -1)} /> : undefined}
-        meta={listing ? `${count(listing.folders.length)} ${listing.folders.length === 1 ? 'album' : 'albums'}` : '\u00a0'}
+        meta={listing ? `${count(listing.folders.length)} ${listing.folders.length === 1 ? 'album' : 'albums'}` : <TextSkeleton width={70} />}
       />
       {error ? (
         <div class="state">
@@ -42,9 +43,7 @@ export function Folders({ parent }: { parent: string | null }) {
           </button>
         </div>
       ) : !listing ? (
-        <div class="state">
-          <div class="spinner" />
-        </div>
+        <FolderSkeleton />
       ) : listing.folders.length === 0 ? (
         <div class="state">
           <p class="muted">No albums here.</p>
