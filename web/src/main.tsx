@@ -49,7 +49,7 @@ function App() {
     return onAuthLost((state) => setAuth(state === 'blocked' ? 'blocked' : 'pin'))
   }, [])
 
-  // Recover by itself when the phone comes back.
+  // Recover by itself when the sharing device comes back.
   useEffect(() => {
     if (online && auth === 'unreachable') loadInfo()
   }, [online, auth])
@@ -62,14 +62,14 @@ function App() {
         <div class="notice-card">
           <Mark size={40} />
           <h1>Disconnected</h1>
-          <p class="muted">The phone's owner disconnected this device. Ask them to stop and start sharing again, then open the new link.</p>
+          <p class="muted">The owner of the sharing device disconnected you. Ask them to stop and start sharing again, then open the new link.</p>
           <ThemeSwitch />
         </div>
       </main>
     )
   }
 
-  // While the phone is unreachable only saved items can work.
+  // While the sharing device is unreachable only saved items can work.
   const route: Route = auth === 'unreachable' && loc.route.page !== 'offline' ? { page: 'offline' } : loc.route
   return (
     <Shell info={info} online={online && auth !== 'unreachable'} route={route}>
@@ -89,7 +89,7 @@ function Page({ route, view, info }: { route: Route; view: number | null; info: 
           source={sourceFor('all:image', () => MediaSource.all('image'))}
           route={route}
           view={view}
-          empty="There are no photos on the phone yet."
+          empty="There are no photos to show yet."
         />
       )
     case 'videos':
@@ -101,7 +101,7 @@ function Page({ route, view, info }: { route: Route; view: number | null; info: 
           source={sourceFor('all:video', () => MediaSource.all('video'))}
           route={route}
           view={view}
-          empty="There are no videos on the phone yet."
+          empty="There are no videos to show yet."
         />
       )
     case 'album':
@@ -183,7 +183,7 @@ function MediaPage({ title, noun, total, crumbs, source, route, view, empty }: M
   )
 }
 
-/** Polls /api/ping; false while the phone can't be reached. */
+/** Polls /api/ping; false while the sharing device can't be reached. */
 function useConnection(enabled: boolean): boolean {
   const [online, setOnline] = useState(true)
   useEffect(() => {

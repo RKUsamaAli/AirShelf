@@ -242,7 +242,7 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopIte
 function RetryBox({ source }: { source: MediaSource }) {
   return (
     <div class="retry">
-      <p>Couldn't load from the phone.</p>
+      <p>Couldn't load from the sharing device.</p>
       <button class="btn" onClick={() => source.retry()}>
         Try again
       </button>

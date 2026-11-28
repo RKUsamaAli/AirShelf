@@ -8,9 +8,9 @@ interface Props {
 }
 
 /**
- * Asks the phone to prepare the video first. HEVC videos are converted to
- * H.264 when this browser can't play HEVC, and iCloud-only videos are
- * downloaded to the phone; both report progress until ready.
+ * Asks the sharing device to prepare the video first: HEVC videos are
+ * converted to H.264 when this browser can't play HEVC, and videos stored in
+ * the cloud are downloaded first; both report progress until ready.
  */
 export function VideoPlayer({ item, onReady }: Props) {
   const compat = !canPlayHEVC()
@@ -35,7 +35,7 @@ export function VideoPlayer({ item, onReady }: Props) {
         else timer = setTimeout(poll, 1000)
       } catch {
         if (cancelled) return
-        setState((s) => ({ ...s, error: "The phone couldn't prepare this video." }))
+        setState((s) => ({ ...s, error: "The sharing device couldn't prepare this video." }))
       }
     }
     poll()

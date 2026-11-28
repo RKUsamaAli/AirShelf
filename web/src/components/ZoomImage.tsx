@@ -42,7 +42,7 @@ export function ZoomImage({ src, placeholder, alt, onLoaded, onSwipe, onDismiss 
     setAttempt(0)
   }, [src])
 
-  // After a few seconds, explain the wait (usually an iCloud download on the phone).
+  // After a few seconds, explain the wait (usually a cloud download on the sharing device).
   useEffect(() => {
     setSlow(false)
     if (loaded || failed) return
@@ -154,12 +154,12 @@ export function ZoomImage({ src, placeholder, alt, onLoaded, onSwipe, onDismiss 
       {!loaded && !failed && (
         <div class="load-pill" role="status">
           <span class="spinner small" />
-          {slow ? 'Getting the full-size photo from the phone…' : 'Loading full size…'}
+          {slow ? 'Getting the full-size photo…' : 'Loading full size…'}
         </div>
       )}
       {failed && (
         <div class="load-pill is-error" role="alert">
-          Couldn't load the full-size photo. It may still be downloading from iCloud on the phone.
+          Couldn't load the full-size photo. It may still be downloading on the sharing device.
           <button class="btn small" onClick={() => { setFailed(false); setAttempt((a) => a + 1) }}>
             Try again
           </button>

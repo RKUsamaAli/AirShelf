@@ -1,7 +1,7 @@
 // "Save for offline": stores files in IndexedDB so they keep working after
-// the phone disconnects.
+// the sharing device disconnects.
 //
-// The phone serves plain http:// on a local address, which browsers do not
+// The sharing device serves plain http:// on a local address, which browsers do not
 // treat as a secure context, so the Cache API, OPFS and service workers are
 // unavailable. IndexedDB works everywhere. Files are stored in 4 MB chunks so
 // a 1 GB video never has to sit in memory at once; playback joins the chunks
@@ -118,7 +118,7 @@ export async function saveForOffline(req: SaveRequest, onProgress: (p: number) =
     /* not available on http:// in some browsers */
   }
   const res = await fetch(req.url, { credentials: 'same-origin', signal })
-  if (!res.ok || !res.body) throw new Error(`The phone answered ${res.status}.`)
+  if (!res.ok || !res.body) throw new Error(`The sharing device answered ${res.status}.`)
   const total = Number(res.headers.get('Content-Length') ?? 0)
   const mime = res.headers.get('Content-Type')?.split(';')[0] ?? 'application/octet-stream'
 

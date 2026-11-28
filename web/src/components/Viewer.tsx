@@ -185,7 +185,7 @@ function SaveButton({ item, url }: { item: MediaItem; url: string | null }) {
     )
   }
   return (
-    <button class="btn small" onClick={start} disabled={!url} title={error ?? 'Keep a copy in this browser to watch without the phone'}>
+    <button class="btn small" onClick={start} disabled={!url} title={error ?? 'Keep a copy in this browser to view without a connection'}>
       <Icon name="save" /> {error ? 'Retry save' : 'Save offline'}
     </button>
   )

@@ -36,7 +36,7 @@ export function Folders({ parent }: { parent: string | null }) {
       />
       {error ? (
         <div class="state">
-          <p>Couldn't load albums from the phone.</p>
+          <p>Couldn't load albums from the sharing device.</p>
           <button class="btn" onClick={() => setAttempt((a) => a + 1)}>
             Try again
           </button>

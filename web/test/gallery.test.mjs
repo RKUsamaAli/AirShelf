@@ -250,7 +250,7 @@ test('save for offline, then play it with the phone unreachable', async () => {
   // Cut the phone off: every request to the server now fails.
   await page.route('**/*', (route) => route.abort('internetdisconnected'))
   await page.waitForSelector('.banner', { timeout: 15000 })
-  assert.match(await page.textContent('.banner'), /Can't reach the phone/)
+  assert.match(await page.textContent('.banner'), /Can't reach the sharing device/)
 
   await go(page, 'Saved')
   await page.waitForSelector('.saved li')

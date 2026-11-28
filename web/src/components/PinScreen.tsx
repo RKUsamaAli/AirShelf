@@ -36,9 +36,9 @@ export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
         const left = Number(e.body.attemptsLeft ?? 0)
         setMessage(`Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.`)
       } else if (e instanceof ApiError && e.code === 'blocked') {
-        setMessage('The phone has disconnected this device.')
+        setMessage('The sharing device has disconnected you.')
       } else {
-        setMessage("Can't reach the phone. Check you're on its Wi-Fi.")
+        setMessage("Can't reach the sharing device. Check you're on the same network.")
       }
       input.current?.focus()
     } finally {
@@ -58,7 +58,7 @@ export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
       <div class="pin-card">
         <Mark size={44} />
         <h1>Enter the PIN</h1>
-        <p class="muted">Find it in Gallerybeam on the phone, below the QR code.</p>
+        <p class="muted">Find it in Gallerybeam on the sharing device, below the QR code.</p>
         <input
           ref={input}
           class="pin-input"
