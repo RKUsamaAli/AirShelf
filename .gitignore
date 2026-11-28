@@ -1,0 +1,11 @@
+.fixtures/
+web/node_modules/
+web/dist/
+ios/AirShelfKit/.build/
+ios/AirShelfKit/.swiftpm/
+ios/*.xcodeproj/
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+web/test-results/
