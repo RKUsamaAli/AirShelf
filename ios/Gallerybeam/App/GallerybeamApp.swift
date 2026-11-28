@@ -3,19 +3,27 @@ import SwiftUI
 @main
 struct GallerybeamApp: App {
     @StateObject private var settings: AppSettings
+    @StateObject private var store: ConnectionStore
     @StateObject private var sharing: SharingController
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         let settings = AppSettings()
+        #if DEBUG
+        let store = ConnectionStore(persist: DemoScreen.requested == nil)
+        #else
+        let store = ConnectionStore()
+        #endif
         _settings = StateObject(wrappedValue: settings)
-        _sharing = StateObject(wrappedValue: SharingController(settings: settings))
+        _store = StateObject(wrappedValue: store)
+        _sharing = StateObject(wrappedValue: SharingController(settings: settings, store: store))
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(settings)
+                .environmentObject(store)
                 .environmentObject(sharing)
                 .tint(Color("AccentColor"))
                 .preferredColorScheme(settings.appearance.colorScheme)
@@ -51,9 +59,31 @@ struct RootView: View {
 
     @ViewBuilder private var main: some View {
         if settings.hasOnboarded {
-            HomeView()
+            MainTabs()
         } else {
             OnboardingView()
+        }
+    }
+}
+
+/// Share (status and connections), Library (pick what to share), Settings.
+struct MainTabs: View {
+    @State var tab: Tab = .share
+
+    enum Tab: Hashable { case share, library, settings }
+
+    var body: some View {
+        TabView(selection: $tab) {
+            HomeView()
+                .tabItem { Label("Share", systemImage: "dot.radiowaves.left.and.right") }
+                .tag(Tab.share)
+            LibraryView()
+                .tabItem { Label("Library", systemImage: "photo.on.rectangle") }
+                .tag(Tab.library)
+            NavigationView { SettingsView() }
+                .navigationViewStyle(.stack)
+                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(Tab.settings)
         }
     }
 }
@@ -62,7 +92,7 @@ struct RootView: View {
 /// Screens for App Store-style screenshots, picked with a launch argument:
 /// `-demoScreen sharing` (and `-appearance dark`). Debug builds only.
 enum DemoScreen: String {
-    case onboarding, home, sharing, devices, settings, about
+    case onboarding, home, sharing, connection, library, devices, settings, about
 
     static var requested: DemoScreen? {
         UserDefaults.standard.string(forKey: "demoScreen").flatMap(DemoScreen.init(rawValue:))
@@ -75,15 +105,17 @@ private struct DemoRoot: View {
 
     var body: some View {
         content
-            .onAppear { sharing.loadDemo(sharing: [.sharing, .devices].contains(screen)) }
+            .onAppear { sharing.loadDemo(sharing: [.sharing, .connection, .devices].contains(screen)) }
     }
 
     @ViewBuilder private var content: some View {
         switch screen {
         case .onboarding: OnboardingView()
-        case .home, .sharing: HomeView()
+        case .home, .sharing: MainTabs(tab: .share)
+        case .library: MainTabs(tab: .library)
+        case .settings: MainTabs(tab: .settings)
+        case .connection: NavigationView { ConnectionDetailView(connectionID: "ali") }.navigationViewStyle(.stack)
         case .devices: NavigationView { DevicesView() }.navigationViewStyle(.stack)
-        case .settings: NavigationView { SettingsView() }.navigationViewStyle(.stack)
         case .about: NavigationView { AboutView() }.navigationViewStyle(.stack)
         }
     }

@@ -203,7 +203,8 @@ public final class AuthManager: @unchecked Sendable {
             let p = RandomToken.pin()
             if !used.contains(p) { return p }
         }
-        return RandomToken.pin()
+        // Nearly all taken: take the first free one.
+        return (0...9999).lazy.map { String(format: "%04d", $0) }.first { !used.contains($0) } ?? RandomToken.pin()
     }
 }
 

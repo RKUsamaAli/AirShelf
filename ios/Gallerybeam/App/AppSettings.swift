@@ -63,7 +63,8 @@ final class AppSettings: ObservableObject {
         static let appearance = "appearance"
     }
 
-    static let defaultPort = 8080
+    /// The standard web port, so nobody has to type one. Falls back to 8080 if unavailable.
+    static let defaultPort = 80
     static let idleChoices = [0, 10, 30, 60, 120]
 
     init(defaults: UserDefaults = .standard) {
@@ -78,7 +79,7 @@ final class AppSettings: ObservableObject {
             Keys.appearance: Appearance.system.rawValue,
         ])
         let p = defaults.integer(forKey: Keys.port)
-        port = (1024...65535).contains(p) ? p : Self.defaultPort
+        port = (1...65535).contains(p) ? p : Self.defaultPort
         idleTimeoutMinutes = max(0, defaults.integer(forKey: Keys.idle))
         thumbnailQuality = ThumbnailQuality(rawValue: defaults.string(forKey: Keys.quality) ?? "") ?? .medium
         autoConvert = defaults.bool(forKey: Keys.convert)

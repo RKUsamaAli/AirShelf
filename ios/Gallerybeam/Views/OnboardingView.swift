@@ -9,8 +9,7 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 10) {
                     AppMark(size: 64)
-                    Text("Gallerybeam")
-                        .font(.largeTitle.bold())
+                    Wordmark(size: 34)
                     Text("Show your photos and videos on any screen nearby, in a web browser. No internet, no cloud, no accounts.")
                         .font(.title3)
                         .foregroundStyle(.secondary)
@@ -78,15 +77,3 @@ private struct Step: View {
     }
 }
 
-/// Gallerybeam's mark: a photo grid with one tile beaming out.
-struct AppMark: View {
-    var size: CGFloat = 44
-
-    var body: some View {
-        Image("BrandMark")
-            .resizable()
-            .interpolation(.high)
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-}

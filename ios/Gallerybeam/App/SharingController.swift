@@ -1,10 +1,13 @@
 import Foundation
+import Combine
 import Photos
 import UIKit
 import GallerybeamCore
 import GallerybeamServer
 
-/// Starts and stops sharing, and publishes what the Home screen shows.
+/// Starts and stops the server, and publishes what the Share screens show.
+/// Which photos each person sees is decided by the connections in
+/// `ConnectionStore`; changes there reach the running server immediately.
 @MainActor
 final class SharingController: ObservableObject {
     enum State: Equatable {
@@ -15,17 +18,20 @@ final class SharingController: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
-    @Published private(set) var link: String?
-    @Published private(set) var pin: String?
-    /// What the link points at: hotspot, Wi-Fi, or a guess when neither is up yet.
+    /// The best local address (hotspot first, then Wi-Fi).
     @Published private(set) var network: LocalAddress?
+    /// "gb.local" (or "gb-2.local"…) once announced on the network.
+    @Published private(set) var hostname: String?
+    /// The port actually in use (80 normally; 8080 if 80 was unavailable).
+    @Published private(set) var port: Int = 80
     @Published private(set) var devices: [ConnectedDevice] = []
     @Published private(set) var photoAccess: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-    /// Set when sharing stopped by itself (idle timeout), shown once on Home.
+    /// Set when sharing stopped by itself (idle timeout), shown once.
     @Published var notice: String?
     @Published private(set) var startedAt: Date?
 
     let settings: AppSettings
+    let store: ConnectionStore
     private var server: GallerybeamHTTPServer?
     private var service: GallerybeamService?
     private var library: PhotoLibrary?
@@ -33,14 +39,39 @@ final class SharingController: ObservableObject {
     private var thumbCache: DiskCache?
     private var tempCache: DiskCache?
     private var ticker: Timer?
+    private var storeWatch: AnyCancellable?
+    private let advertiser = HostnameAdvertiser()
     /// True while the app is in the background with sharing on (iOS suspends us).
     private var suspended = false
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, store: ConnectionStore) {
         self.settings = settings
+        self.store = store
+        advertiser.onNameChange = { [weak self] name in self?.hostname = name }
+        // Connections edited while sharing apply at once (turning one off
+        // signs its devices out immediately).
+        storeWatch = store.$connections.sink { [weak self] list in
+            self?.service?.auth.setShares(list.map(\.grant))
+        }
     }
 
     var isSharing: Bool { state == .sharing }
+
+    /// The IP address for links and QR codes (always works, even where
+    /// "gb.local" doesn't, e.g. Android).
+    var ip: String { network?.ip ?? NetworkInterfaces.defaultHotspotIP }
+
+    /// What to type in a browser: "gb.local", or the IP while the name isn't announced.
+    var address: String { NetworkInterfaces.hostPort(hostname ?? ip, port) }
+
+    /// The full link for a connection, with its token (for the QR code).
+    func link(for c: Connection) -> String {
+        NetworkInterfaces.shareURL(ip: ip, port: port, token: c.token)
+    }
+
+    func devices(for c: Connection) -> [ConnectedDevice] {
+        devices.filter { $0.shareID == c.id }
+    }
 
     // MARK: Photo access
 
@@ -79,20 +110,19 @@ final class SharingController: ObservableObject {
         let webRoot = Bundle.main.url(forResource: "WebClient", withExtension: nil)
         filter = ClientFilter(networks: NetworkInterfaces.localAddresses())
         let service = GallerybeamService(
-            library: library, auth: AuthManager(), staticFiles: webRoot.map { StaticFiles(root: $0) },
+            library: library, auth: AuthManager(shares: store.grants),
+            staticFiles: webRoot.map { StaticFiles(root: $0) },
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0",
             idleTimeoutMinutes: settings.idleTimeoutMinutes, clientFilter: filter)
+
         // Listen on all interfaces; ClientFilter refuses anything that isn't
-        // the hotspot or Wi-Fi subnet (so never mobile data). Binding to the
-        // hotspot IP directly fails when no device has joined it yet.
-        let server = GallerybeamHTTPServer(service: service, bindIP: "0.0.0.0", port: UInt16(settings.port))
-        do {
-            try await server.start()
-        } catch {
+        // the hotspot or Wi-Fi subnet (so never mobile data). The standard web
+        // port means nobody has to type a port; 8080 is the fallback.
+        guard let (server, boundPort) = await Self.startServer(service: service, preferred: settings.port) else {
             library.invalidate()
             thumbs.clear()
             temp.clear()
-            state = .failed("Couldn't start sharing on port \(settings.port). Try another port in Settings. (\(error.localizedDescription))")
+            state = .failed("Couldn't start sharing on port \(settings.port). Try another port in Settings.")
             return
         }
         self.server = server
@@ -100,7 +130,7 @@ final class SharingController: ObservableObject {
         self.library = library
         self.thumbCache = thumbs
         self.tempCache = temp
-        pin = service.auth.pin
+        port = boundPort
         startedAt = Date()
         state = .sharing
         UIApplication.shared.isIdleTimerDisabled = true
@@ -108,9 +138,21 @@ final class SharingController: ObservableObject {
         startTicker()
     }
 
+    /// Tries the preferred port, then 8080, then 8081.
+    private static func startServer(service: GallerybeamService, preferred: Int) async -> (GallerybeamHTTPServer, Int)? {
+        var ports = [preferred]
+        for p in [8080, 8081] where !ports.contains(p) { ports.append(p) }
+        for p in ports {
+            let server = GallerybeamHTTPServer(service: service, bindIP: "0.0.0.0", port: UInt16(p))
+            if (try? await server.start()) != nil { return (server, p) }
+        }
+        return nil
+    }
+
     func stop(reason: String? = nil) async {
         ticker?.invalidate()
         ticker = nil
+        advertiser.stop()
         let running = server
         server = nil
         await running?.stop()
@@ -121,8 +163,6 @@ final class SharingController: ObservableObject {
         service = nil
         thumbCache = nil
         tempCache = nil
-        link = nil
-        pin = nil
         devices = []
         startedAt = nil
         state = .idle
@@ -138,7 +178,7 @@ final class SharingController: ObservableObject {
     // MARK: App lifecycle
 
     /// iOS suspends the app in the background, which freezes the server.
-    /// When we come back, re-open the listening socket (same link, PIN and
+    /// When we come back, re-open the listening socket (same links, PINs and
     /// signed-in devices) because the old one may have been reclaimed.
     func didEnterBackground() {
         if isSharing { suspended = true }
@@ -149,7 +189,7 @@ final class SharingController: ObservableObject {
         guard suspended, let service, let old = server else { return }
         suspended = false
         await old.stop()
-        let fresh = GallerybeamHTTPServer(service: service, bindIP: "0.0.0.0", port: UInt16(settings.port))
+        let fresh = GallerybeamHTTPServer(service: service, bindIP: "0.0.0.0", port: UInt16(port))
         do {
             try await fresh.start()
             server = fresh
@@ -161,23 +201,26 @@ final class SharingController: ObservableObject {
     }
 
     #if DEBUG
-    /// Fills in a realistic sharing state for screenshots (`-demoScreen`). Debug builds only.
+    /// Fills in a realistic state for screenshots (`-demoScreen`). Debug builds only.
     func loadDemo(sharing: Bool) {
         photoAccess = .authorized
+        store.loadDemo()
         guard sharing else { return }
         state = .sharing
         startedAt = Date().addingTimeInterval(-18 * 60)
         network = LocalAddress(interface: "bridge100", ip: "172.20.10.1", kind: .hotspot, netmask: "255.255.255.240")
-        link = "http://172.20.10.1:8080/?t=6f1c2a9e44d07b3185c2e90af3d5b7c1"
-        pin = "4821"
+        hostname = "gb.local"
+        port = 80
         let now = Date()
         devices = [
-            ConnectedDevice(id: "a", name: "Mac · Safari", ip: "172.20.10.2", connectedAt: now.addingTimeInterval(-900),
-                            lastSeen: now, bytesSent: 412_000_000, requests: 318),
-            ConnectedDevice(id: "b", name: "TV · Chrome", ip: "172.20.10.3", connectedAt: now.addingTimeInterval(-600),
-                            lastSeen: now.addingTimeInterval(-40), bytesSent: 1_870_000_000, requests: 96),
-            ConnectedDevice(id: "c", name: "Android phone · Chrome", ip: "172.20.10.4", connectedAt: now.addingTimeInterval(-120),
-                            lastSeen: now.addingTimeInterval(-5), bytesSent: 23_500_000, requests: 140),
+            ConnectedDevice(id: "a", name: "Mac · Safari", ip: "172.20.10.2", shareID: "everyone",
+                            connectedAt: now.addingTimeInterval(-900), lastSeen: now, bytesSent: 412_000_000, requests: 318),
+            ConnectedDevice(id: "b", name: "TV · Chrome", ip: "172.20.10.3", shareID: "everyone",
+                            connectedAt: now.addingTimeInterval(-600), lastSeen: now.addingTimeInterval(-40),
+                            bytesSent: 1_870_000_000, requests: 96),
+            ConnectedDevice(id: "c", name: "Android phone · Chrome", ip: "172.20.10.4", shareID: "ali",
+                            connectedAt: now.addingTimeInterval(-120), lastSeen: now.addingTimeInterval(-5),
+                            bytesSent: 23_500_000, requests: 140),
         ]
     }
     #endif
@@ -201,16 +244,12 @@ final class SharingController: ObservableObject {
         }
     }
 
-    /// Picks the address for the link (hotspot first, then Wi-Fi) and
-    /// updates which client subnets are allowed.
+    /// Picks the address for links (hotspot first, then Wi-Fi), updates which
+    /// client subnets are allowed, and keeps "gb.local" pointing at them.
     private func refreshNetwork() {
         let addresses = NetworkInterfaces.localAddresses()
         filter.update(addresses)
-        let best = addresses.first { $0.kind == .hotspot } ?? addresses.first { $0.kind == .wifi }
-        network = best
-        let ip = best?.ip ?? NetworkInterfaces.defaultHotspotIP
-        if let token = service?.auth.token {
-            link = NetworkInterfaces.shareURL(ip: ip, port: settings.port, token: token)
-        }
+        network = addresses.first { $0.kind == .hotspot } ?? addresses.first { $0.kind == .wifi }
+        advertiser.update(addresses: addresses)
     }
 }

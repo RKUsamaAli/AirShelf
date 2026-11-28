@@ -27,7 +27,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Port")
                     Spacer()
-                    TextField("8080", text: $portText)
+                    TextField("80", text: $portText)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                         .foregroundStyle(.secondary)
@@ -67,7 +67,7 @@ struct SettingsView: View {
     }
 
     private func commitPort() {
-        if let p = Int(portText), (1024...65535).contains(p) {
+        if let p = Int(portText), (1...65535).contains(p) {
             settings.port = p
         } else {
             portText = String(settings.port)

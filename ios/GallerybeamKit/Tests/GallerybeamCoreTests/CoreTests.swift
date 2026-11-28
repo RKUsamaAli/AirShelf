@@ -117,6 +117,11 @@ final class NetworkTests: XCTestCase {
         XCTAssertTrue(NetworkInterfaces.isPrivateIPv4("172.31.255.255"))
         XCTAssertFalse(NetworkInterfaces.isPrivateIPv4("172.32.0.1"))
         XCTAssertEqual(NetworkInterfaces.shareURL(ip: "172.20.10.1", port: 8080, token: "ab"), "http://172.20.10.1:8080/?t=ab")
+        XCTAssertEqual(NetworkInterfaces.shareURL(ip: "172.20.10.1", port: 80, token: "ab"), "http://172.20.10.1/?t=ab")
+        XCTAssertEqual(NetworkInterfaces.hostPort("gb.local", 80), "gb.local")
+        XCTAssertEqual(NetworkInterfaces.hostPort("gb.local", 8080), "gb.local:8080")
+        XCTAssertEqual(NetworkInterfaces.localHostname(attempt: 1), "gb.local")
+        XCTAssertEqual(NetworkInterfaces.localHostname(attempt: 2), "gb-2.local")
         // Must not crash, whatever this machine has.
         _ = NetworkInterfaces.localAddresses()
     }

@@ -16,7 +16,7 @@ import { Mark } from './components/Icon'
 import { SelectionBar } from './components/SelectionBar'
 import './styles.css'
 
-type Auth = 'checking' | 'ok' | 'pin' | 'blocked' | 'unreachable'
+type Auth = 'checking' | 'ok' | 'pin' | 'blocked' | 'off' | 'unreachable'
 
 function App() {
   const [auth, setAuth] = useState<Auth>('checking')
@@ -30,7 +30,7 @@ function App() {
       setAuth('ok')
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setAuth('pin')
-      else if (e instanceof ApiError && e.status === 403) setAuth('blocked')
+      else if (e instanceof ApiError && e.status === 403) setAuth(e.code === 'share_off' ? 'off' : 'blocked')
       else setAuth('unreachable')
     }
   }, [])
@@ -47,7 +47,7 @@ function App() {
       }
       await loadInfo()
     })()
-    return onAuthLost((state) => setAuth(state === 'blocked' ? 'blocked' : 'pin'))
+    return onAuthLost((state) => setAuth(state === 'unauthorized' ? 'pin' : state))
   }, [])
 
   // Recover by itself when the sharing device comes back.
@@ -57,13 +57,17 @@ function App() {
 
   if (auth === 'checking') return <div class="center-screen"><div class="spinner" /></div>
   if (auth === 'pin') return <PinScreen onSuccess={loadInfo} />
-  if (auth === 'blocked') {
+  if (auth === 'blocked' || auth === 'off') {
     return (
       <main class="center-screen">
         <div class="notice-card">
           <Mark size={40} />
-          <h1>Disconnected</h1>
-          <p class="muted">The owner of the sharing device disconnected you. Ask them to stop and start sharing again, then open the new link.</p>
+          <h1>{auth === 'off' ? 'This connection is off' : 'Disconnected'}</h1>
+          <p class="muted">
+            {auth === 'off'
+              ? 'The owner turned this connection off. Ask them to turn it on again, then reload this page.'
+              : 'The owner of the sharing device disconnected you. Ask them to stop and start sharing again, then open the new link.'}
+          </p>
           <ThemeSwitch />
         </div>
       </main>

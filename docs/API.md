@@ -5,8 +5,20 @@ gallery served to browsers. The Swift implementation lives in
 `ios/GallerybeamKit/Sources/GallerybeamCore/GallerybeamService.swift`; the browser
 client in `web/src/api.ts`. Both must follow this file.
 
-Base URL: `http://<phone-ip>:<port>` (default port `8080`). Everything is
+Base URL: `http://gb.local` or `http://<device-ip>` (port 80; `8080` if 80 is unavailable). Everything is
 read-only. There are no upload, delete or rename endpoints in v1.
+
+## Connections
+
+The phone can share through several **connections** at once, for example one
+per friend. Each connection has its own link token and PIN, and either shares
+the whole library or a fixed set of items. Everything below is answered as
+the connection the request signed in to:
+
+- A connection that shares a selection sees only those items. Any other id
+  returns `404`, `/api/folders` is empty, and album endpoints return `404`.
+- A turned-off connection's link returns `403 {"error":"share_off"}`, and its
+  PIN no longer signs in. Turning it off ends its open sessions at once.
 
 ## Authentication
 
@@ -96,9 +108,12 @@ No auth.
   "appVersion": "1.0",
   "images": 10432,
   "videos": 512,
-  "idleTimeoutMinutes": 30
+  "idleTimeoutMinutes": 30,
+  "shareName": "Ali",
+  "scope": "selection"
 }
 ```
+`shareName` is the connection's name; `scope` is `all` or `selection`.
 
 ### `GET /api/media?type=image|video&cursor=&limit=100`
 The whole library, newest first. Leaving out `type` returns both.

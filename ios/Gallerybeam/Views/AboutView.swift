@@ -13,7 +13,7 @@ struct AboutView: View {
                 HStack(spacing: 14) {
                     AppMark(size: 56)
                     VStack(alignment: .leading) {
-                        Text("Gallerybeam").font(.title2.bold())
+                        Wordmark(size: 22)
                         Text("Version \(version)").foregroundStyle(.secondary)
                     }
                 }
