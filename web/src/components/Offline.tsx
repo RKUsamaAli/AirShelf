@@ -4,7 +4,7 @@ import { bytes, count, date } from '../format'
 import { Icon } from './Icon'
 import { PageHeader } from './Shell'
 
-/** Files saved in this browser. Works with the phone disconnected. */
+/** Files saved in this browser. Works with the sharing device disconnected. */
 export function Offline() {
   const [items, setItems] = useState<SavedItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -50,7 +50,7 @@ export function Offline() {
           <h2>Nothing saved yet</h2>
           <p class="muted">
             Open a photo or video and choose <strong>Save offline</strong>. It stays in this browser and plays even after
-            the phone leaves.
+            the connection ends.
           </p>
         </div>
       ) : (
@@ -79,7 +79,7 @@ export function Offline() {
             ))}
           </ul>
           <p class="hint">
-            Keep this tab open while away from the phone. Reopening the link needs the phone again.
+            Keep this tab open while disconnected. Reopening the link needs the sharing device again.
             {estimate ? ` This browser allows about ${bytes(estimate.quota)}.` : ''}
           </p>
         </>

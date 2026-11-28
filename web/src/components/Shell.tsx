@@ -85,7 +85,7 @@ export function Shell({ info, online, route, children }: ShellProps) {
           <div class="banner" role="alert">
             <Icon name="wifi" size={18} />
             <div>
-              <strong>Can't reach the phone.</strong> Keep Gallerybeam open on it, with the screen on, and stay on its Wi-Fi.
+              <strong>Can't reach the sharing device.</strong> Keep Gallerybeam open on it and stay on the same network.
               Saved items still play.
             </div>
           </div>
@@ -118,9 +118,9 @@ function SidebarBody({ info, online, route, items, usage }: { info: Info | null;
       </div>
 
       <div class={`device ${online ? '' : 'is-offline'}`}>
-        <Icon name="phone" size={18} />
+        <Icon name="share" size={18} />
         <div>
-          <div class="device-name">{info?.name ?? 'Phone'}</div>
+          <div class="device-name">{info?.name ?? 'Sharing device'}</div>
           <div class="device-status">
             <span class={`status-dot ${online ? 'ok' : 'warn'}`} />
             {online ? 'Connected' : 'Not reachable'}
@@ -151,11 +151,11 @@ function SidebarBody({ info, online, route, items, usage }: { info: Info | null;
             <dt>Version</dt>
             <dd>
               {typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0'}
-              {info?.appVersion ? ` · iPhone app ${info.appVersion}` : ''}
+              {info?.appVersion ? ` · app ${info.appVersion}` : ''}
             </dd>
           </div>
         </dl>
-        <p class="foot-note">Private and local: everything stays between this device and the phone.</p>
+        <p class="foot-note">Private and local: everything stays on your local network.</p>
       </div>
     </div>
   )

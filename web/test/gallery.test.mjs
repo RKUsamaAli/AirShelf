@@ -136,13 +136,16 @@ test('image viewer: full size, next/previous, swipe, Back closes it', async () =
   await page.goto(media.link)
   await page.waitForSelector('.tile img')
   await page.click('.tile[data-index="1"]')
+  // The cached grid thumbnail shows at once, then the full photo replaces it.
+  await page.waitForSelector('.zoom img.zoom-placeholder, .zoom img.is-loaded')
   await page.waitForSelector('.zoom img.is-loaded')
-  const src = await page.getAttribute('.zoom img', 'src')
+  assert.equal(await page.$('.zoom img.zoom-placeholder'), null, 'placeholder is removed once loaded')
+  const src = await page.getAttribute('.zoom img.is-loaded', 'src')
   assert.match(src, /^\/image\/[A-Za-z0-9_-]+\?v=\d+$/)
   // The image fits the stage (no overflow).
   const fits = await page.evaluate(() => {
     const s = document.querySelector('.viewer-stage').getBoundingClientRect()
-    const i = document.querySelector('.zoom img').getBoundingClientRect()
+    const i = document.querySelector('.zoom img.is-loaded').getBoundingClientRect()
     return i.width <= s.width + 1 && i.height <= s.height + 1
   })
   assert.ok(fits)
@@ -247,7 +250,7 @@ test('save for offline, then play it with the phone unreachable', async () => {
   // Cut the phone off: every request to the server now fails.
   await page.route('**/*', (route) => route.abort('internetdisconnected'))
   await page.waitForSelector('.banner', { timeout: 15000 })
-  assert.match(await page.textContent('.banner'), /Can't reach the phone/)
+  assert.match(await page.textContent('.banner'), /Can't reach the sharing device/)
 
   await go(page, 'Saved')
   await page.waitForSelector('.saved li')

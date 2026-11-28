@@ -66,13 +66,14 @@ export function Viewer({ source, index, onIndex, onClose }: Props) {
     }
   }, [])
 
-  // Preload neighbouring full-size images.
-  useEffect(() => {
+  // Preload the neighbouring full-size photos, but only after the current one
+  // has arrived, so they never compete with it for the connection.
+  const preloadNeighbours = () => {
     for (const i of [index + 1, index - 1]) {
       const n = source.get(i)
       if (n?.type === 'image') new Image().src = urls.image(n)
     }
-  }, [index, item])
+  }
 
   useEffect(() => {
     setPlayableUrl(item?.type === 'image' ? urls.image(item) : null)
@@ -103,7 +104,14 @@ export function Viewer({ source, index, onIndex, onClose }: Props) {
         {!item ? (
           <div class="spinner" />
         ) : item.type === 'image' ? (
-          <ZoomImage src={urls.image(item)} alt={item.name ?? ''} onSwipe={go} onDismiss={onClose} />
+          <ZoomImage
+            src={urls.image(item)}
+            placeholder={urls.thumb(item.id, item.version, 300)}
+            alt={item.name ?? ''}
+            onLoaded={preloadNeighbours}
+            onSwipe={go}
+            onDismiss={onClose}
+          />
         ) : (
           <VideoPlayer item={item} onReady={setPlayableUrl} />
         )}
@@ -177,7 +185,7 @@ function SaveButton({ item, url }: { item: MediaItem; url: string | null }) {
     )
   }
   return (
-    <button class="btn small" onClick={start} disabled={!url} title={error ?? 'Keep a copy in this browser to watch without the phone'}>
+    <button class="btn small" onClick={start} disabled={!url} title={error ?? 'Keep a copy in this browser to view without a connection'}>
       <Icon name="save" /> {error ? 'Retry save' : 'Save offline'}
     </button>
   )
