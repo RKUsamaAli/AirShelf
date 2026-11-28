@@ -3,11 +3,10 @@
 name: iOS build
 
 on:
+  # Only release builds run here (pushes to the `release` branch), or a manual
+  # run from the Actions tab ("Run workflow"). Everyday commits don't trigger it.
   push:
-    branches: [main, "claude/**"]
-    paths: ["ios/**", "web/**", ".github/workflows/ios.yml"]
-  pull_request:
-    paths: ["ios/**", "web/**", ".github/workflows/ios.yml"]
+    branches: [release]
   workflow_dispatch:
 
 concurrency:
