@@ -62,6 +62,9 @@ targets:
         UILaunchScreen:
           UIImageName: LaunchMark
           UIColorName: LaunchBackground
+        # Only used when "Keep sharing in the background" is on (BackgroundKeeper).
+        UIBackgroundModes:
+          - audio
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:

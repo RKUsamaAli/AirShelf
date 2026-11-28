@@ -58,6 +58,13 @@ struct SettingsView: View {
                 }
             }
 
+            Section(header: Text("Background"),
+                    footer: Text(settings.keepSharingInBackground
+                                 ? "Sharing keeps running when you switch apps or lock the phone, until you stop it or it's idle. Uses more battery."
+                                 : "When you switch apps, sharing continues for about 30 seconds, then pauses until you come back.")) {
+                Toggle("Keep sharing in the background", isOn: $settings.keepSharingInBackground)
+            }
+
             Section(header: Text("Photos and videos"),
                     footer: Text("Chrome, Firefox and Windows can't show HEIC photos or HEVC videos. Gallerybeam converts them for those browsers only; Safari gets the originals.")) {
                 Picker("Thumbnail quality", selection: $settings.thumbnailQuality) {

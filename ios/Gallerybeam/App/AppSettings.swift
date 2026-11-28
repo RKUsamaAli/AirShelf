@@ -13,6 +13,8 @@ final class AppSettings: ObservableObject {
     @Published var includeHidden: Bool { didSet { defaults.set(includeHidden, forKey: Keys.hidden) } }
     @Published var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Keys.onboarded) } }
     @Published var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) } }
+    /// Keep the server running after leaving the app (see BackgroundKeeper). Off by default.
+    @Published var keepSharingInBackground: Bool { didSet { defaults.set(keepSharingInBackground, forKey: Keys.background) } }
 
     enum Appearance: String, CaseIterable, Identifiable {
         case system, light, dark
@@ -61,6 +63,7 @@ final class AppSettings: ObservableObject {
         static let hidden = "includeHidden"
         static let onboarded = "hasOnboarded"
         static let appearance = "appearance"
+        static let background = "keepSharingInBackground"
     }
 
     /// The standard web port, so nobody has to type one. Falls back to 8080 if unavailable.
@@ -77,6 +80,7 @@ final class AppSettings: ObservableObject {
             Keys.hidden: false,
             Keys.onboarded: false,
             Keys.appearance: Appearance.system.rawValue,
+            Keys.background: false,
         ])
         let p = defaults.integer(forKey: Keys.port)
         port = (1...65535).contains(p) ? p : Self.defaultPort
@@ -86,5 +90,6 @@ final class AppSettings: ObservableObject {
         includeHidden = defaults.bool(forKey: Keys.hidden)
         hasOnboarded = defaults.bool(forKey: Keys.onboarded)
         appearance = Appearance(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
+        keepSharingInBackground = defaults.bool(forKey: Keys.background)
     }
 }

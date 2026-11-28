@@ -42,6 +42,7 @@ final class SharingController: ObservableObject {
     private var ticker: Timer?
     private var storeWatch: AnyCancellable?
     private let advertiser = HostnameAdvertiser()
+    private let keeper = BackgroundKeeper()
     /// True once iOS has suspended us in the background while sharing.
     private var suspended = false
     /// Extra running time iOS grants after leaving the app (about 30 s).
@@ -156,6 +157,8 @@ final class SharingController: ObservableObject {
     func stop(reason: String? = nil) async {
         ticker?.invalidate()
         ticker = nil
+        keeper.stop()
+        endBackgroundTask()
         advertiser.stop()
         let running = server
         server = nil
@@ -182,13 +185,20 @@ final class SharingController: ObservableObject {
     // MARK: App lifecycle
 
     /// iOS suspends apps soon after they leave the screen, which pauses the
-    /// server. On leaving, ask iOS for the extra time it allows (about 30 s),
+    /// server. With "Keep sharing in the background" on, BackgroundKeeper
+    /// keeps it running. Otherwise, on leaving, ask iOS for the extra time it allows (about 30 s),
     /// so a quick switch to another app doesn't interrupt viewers. If that
     /// runs out, tell the owner with a notification; on return, reopen the
     /// listening socket (same links, PINs and signed-in devices) because iOS
     /// may have reclaimed it.
     func didEnterBackground() {
-        guard isSharing, backgroundTask == .invalid else { return }
+        guard isSharing else { return }
+        // Switched on in Settings: keep running for as long as sharing is on.
+        if settings.keepSharingInBackground {
+            keeper.start()
+            if keeper.isRunning { return }
+        }
+        guard backgroundTask == .invalid else { return }
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Keep sharing") { [weak self] in
             // iOS calls this on the main thread and needs the task ended before
             // it returns, so do the work right here rather than later.
@@ -212,6 +222,7 @@ final class SharingController: ObservableObject {
         refreshPhotoAccess()
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.pausedNotification])
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.pausedNotification])
+        keeper.stop()
         endBackgroundTask()
         // Came back within the grace period: the server never stopped.
         guard suspended, let service, let old = server else { return }
