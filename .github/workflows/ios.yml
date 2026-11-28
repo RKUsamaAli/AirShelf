@@ -117,7 +117,7 @@ jobs:
             t 60 xcrun simctl shutdown "$2" || true
           }
           PHONE=$(pick "iPhone 16 Pro"); [ -n "$PHONE" ] || PHONE=$(pick "iPhone")
-          shoot iphone "$PHONE" "onboarding home sharing connection library devices settings about"
+          shoot iphone "$PHONE" "onboarding wifi home sharing connection library devices settings about"
           PAD=$(pick "iPad Pro 11"); [ -n "$PAD" ] || PAD=$(pick "iPad")
           [ -n "$PAD" ] && shoot ipad "$PAD" "sharing" || true
           ls -la screenshots

@@ -3,8 +3,21 @@ import SwiftUI
 struct OnboardingView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var sharing: SharingController
+    /// Step 2: Wi-Fi details for the "Join Wi-Fi" QR code.
+    @State private var askWiFi = false
 
     var body: some View {
+        if askWiFi {
+            NavigationView {
+                WiFiSetupView(onFinish: { settings.hasOnboarded = true }, isOnboarding: true)
+            }
+            .navigationViewStyle(.stack)
+        } else {
+            intro
+        }
+    }
+
+    private var intro: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -31,7 +44,7 @@ struct OnboardingView: View {
                     Button {
                         Task {
                             await sharing.requestPhotoAccess()
-                            settings.hasOnboarded = true
+                            askWiFi = true
                         }
                     } label: {
                         Text("Allow Photo Access")

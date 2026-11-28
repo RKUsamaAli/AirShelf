@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var sharing: SharingController
     @EnvironmentObject private var wifi: WiFiDetails
     @State private var portText = ""
+    @State private var editingWiFi = false
 
     private var version: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
@@ -24,11 +25,17 @@ struct SettingsView: View {
             }
 
             Section(header: Text("Wi-Fi QR code"),
-                    footer: Text("Adds a “Join Wi-Fi” QR code before each connection's link, so guests can join and then open the gallery. For Personal Hotspot, the name is your iPhone's name (Settings › General › About › Name) and the password is in Settings › Personal Hotspot. The password stays on this iPhone.")) {
-                TextField("Network name", text: $wifi.name)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-                SecureField("Password", text: $wifi.password)
+                    footer: Text("Shows a “Join Wi-Fi” QR code before each connection's link, so guests join and open the gallery with two scans.")) {
+                Button {
+                    editingWiFi = true
+                } label: {
+                    HStack {
+                        Text("Network").foregroundColor(.primary)
+                        Spacer()
+                        Text(wifi.isConfigured ? wifi.name : "Set up").foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+                    }
+                }
             }
 
             Section(header: Text("Sharing"),
@@ -71,6 +78,9 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .sheet(isPresented: $editingWiFi) {
+            NavigationView { WiFiSetupView(onFinish: { editingWiFi = false }) }
+        }
         .onAppear { portText = String(settings.port) }
         .onDisappear(perform: commitPort)
     }

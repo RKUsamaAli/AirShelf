@@ -94,7 +94,7 @@ struct MainTabs: View {
 /// Screens for App Store-style screenshots, picked with a launch argument:
 /// `-demoScreen sharing` (and `-appearance dark`). Debug builds only.
 enum DemoScreen: String {
-    case onboarding, home, sharing, connection, library, devices, settings, about
+    case onboarding, wifi, home, sharing, connection, library, devices, settings, about
 
     static var requested: DemoScreen? {
         UserDefaults.standard.string(forKey: "demoScreen").flatMap(DemoScreen.init(rawValue:))
@@ -113,6 +113,7 @@ private struct DemoRoot: View {
     @ViewBuilder private var content: some View {
         switch screen {
         case .onboarding: OnboardingView()
+        case .wifi: NavigationView { WiFiSetupView(onFinish: {}, isOnboarding: true) }.navigationViewStyle(.stack)
         case .home, .sharing: MainTabs(tab: .share)
         case .library: MainTabs(tab: .library)
         case .settings: MainTabs(tab: .settings)

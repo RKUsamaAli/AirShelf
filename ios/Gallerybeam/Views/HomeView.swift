@@ -6,7 +6,9 @@ import GallerybeamCore
 struct HomeView: View {
     @EnvironmentObject private var sharing: SharingController
     @EnvironmentObject private var store: ConnectionStore
+    @EnvironmentObject private var wifi: WiFiDetails
     @State private var picking = false
+    @State private var settingUpWiFi = false
     @State private var created: Connection?
 
     var body: some View {
@@ -24,6 +26,20 @@ struct HomeView: View {
                     }
                 }
                 AccessNotice()
+                if !wifi.isConfigured {
+                    Section {
+                        Button { settingUpWiFi = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "qrcode").font(.title3).foregroundStyle(Color("BrandViolet"))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Let guests join in one scan").font(.body.weight(.medium)).foregroundColor(.primary)
+                                    Text("Add your Wi-Fi name and password for a “Join Wi-Fi” QR code.")
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
                 if sharing.isSharing { addressSection }
                 connectionsSection
                 if !sharing.isSharing { howItWorks }
@@ -41,6 +57,9 @@ struct HomeView: View {
             .sheet(item: $created) { c in
                 NavigationView { ConnectionDetailView(connectionID: c.id, isNew: true) }
             }
+            .background(EmptyView().sheet(isPresented: $settingUpWiFi) {
+                NavigationView { WiFiSetupView(onFinish: { settingUpWiFi = false }) }
+            })
         }
         .navigationViewStyle(.stack)
     }
