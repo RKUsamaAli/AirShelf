@@ -196,12 +196,32 @@ final class PhotoLibrary: NSObject, MediaLibrary, PHPhotoLibraryChangeObserver, 
             if let album = c as? PHAssetCollection {
                 if let e = self.albumEntry(album) { out.append(e) }
             } else if let list = c as? PHCollectionList {
-                let n = PHCollection.fetchCollections(in: list, options: nil).count
+                let children = PHCollection.fetchCollections(in: list, options: nil)
+                let cover = self.coverAsset(in: children, depth: 0)
                 out.append(FolderEntry(id: MediaID.encode(list.localIdentifier), name: list.localizedTitle ?? "Folder",
-                                       kind: .folder, count: n))
+                                       kind: .folder, count: children.count,
+                                       coverId: cover.map { MediaID.encode($0.localIdentifier) },
+                                       coverVersion: cover.map(Self.version)))
             }
         }
         return out
+    }
+
+    /// Newest asset of the first non-empty album inside a folder (looking a few levels deep).
+    private func coverAsset(in collections: PHFetchResult<PHCollection>, depth: Int) -> PHAsset? {
+        guard depth < 4 else { return nil }
+        var found: PHAsset?
+        collections.enumerateObjects { c, _, stop in
+            if let album = c as? PHAssetCollection {
+                let o = self.fetchOptions(type: nil)
+                o.fetchLimit = 1
+                found = PHAsset.fetchAssets(in: album, options: o).firstObject
+            } else if let list = c as? PHCollectionList {
+                found = self.coverAsset(in: PHCollection.fetchCollections(in: list, options: nil), depth: depth + 1)
+            }
+            if found != nil { stop.pointee = true }
+        }
+        return found
     }
 
     private func albumEntry(_ album: PHAssetCollection) -> FolderEntry? {

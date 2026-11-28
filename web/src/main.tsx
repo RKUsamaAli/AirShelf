@@ -1,16 +1,18 @@
-import { render } from 'preact'
-import { useForceUpdate } from './hooks'
+import { render, ComponentChildren } from 'preact'
 import { useCallback, useEffect, useState } from 'preact/hooks'
-import { api, ApiError, Info, onAuthLost, takeLinkToken } from './api'
+import { useForceUpdate } from './hooks'
+import { api, ApiError, Info, MediaItem, onAuthLost, takeLinkToken } from './api'
 import { href, navigate, Route, useLocation } from './router'
 import { MediaSource, sourceFor } from './source'
-import { count } from './format'
+import { count, month } from './format'
+import './theme'
 import { Grid } from './components/Grid'
 import { Viewer } from './components/Viewer'
 import { Folders, Breadcrumbs } from './components/Folders'
 import { Offline } from './components/Offline'
 import { PinScreen } from './components/PinScreen'
-import { Icon } from './components/Icon'
+import { Shell, PageHeader, ThemeSwitch } from './components/Shell'
+import { Mark } from './components/Icon'
 import './styles.css'
 
 type Auth = 'checking' | 'ok' | 'pin' | 'blocked' | 'unreachable'
@@ -47,80 +49,61 @@ function App() {
     return onAuthLost((state) => setAuth(state === 'blocked' ? 'blocked' : 'pin'))
   }, [])
 
-  // Recover automatically when the phone comes back.
+  // Recover by itself when the phone comes back.
   useEffect(() => {
     if (online && auth === 'unreachable') loadInfo()
   }, [online, auth])
 
-  if (auth === 'checking') return <div class="grid-status full"><div class="spinner" /></div>
+  if (auth === 'checking') return <div class="center-screen"><div class="spinner" /></div>
   if (auth === 'pin') return <PinScreen onSuccess={loadInfo} />
   if (auth === 'blocked') {
     return (
-      <main class="pin">
-        <div class="pin-card">
+      <main class="center-screen">
+        <div class="notice-card">
+          <Mark size={40} />
           <h1>Disconnected</h1>
-          <p class="muted">The phone's owner disconnected this device. Ask them to start sharing again.</p>
+          <p class="muted">The phone's owner disconnected this device. Ask them to stop and start sharing again, then open the new link.</p>
+          <ThemeSwitch />
         </div>
       </main>
     )
   }
 
-  // While unreachable, only the Offline tab can work.
+  // While the phone is unreachable only saved items can work.
   const route: Route = auth === 'unreachable' && loc.route.page !== 'offline' ? { page: 'offline' } : loc.route
   return (
-    <>
-      <Header info={info} route={route} />
-      {!online && (
-        <div class="banner" role="alert">
-          <Icon name="wifi" size={18} />
-          <span>
-            Can't reach the phone. Make sure AirShelf is open on it and you're on its Wi-Fi. Saved items still work in
-            Offline.
-          </span>
-        </div>
-      )}
-      <main class="content">
-        <Page route={route} view={loc.view} />
-      </main>
-    </>
+    <Shell info={info} online={online && auth !== 'unreachable'} route={route}>
+      <Page route={route} view={loc.view} info={info} />
+    </Shell>
   )
 }
 
-function Header({ info, route }: { info: Info | null; route: Route }) {
-  const tabs: { route: Route; label: string; n?: number }[] = [
-    { route: { page: 'images' }, label: 'Images', n: info?.images },
-    { route: { page: 'videos' }, label: 'Videos', n: info?.videos },
-    { route: { page: 'folders', parent: null }, label: 'Albums' },
-    { route: { page: 'offline' }, label: 'Offline' },
-  ]
-  const active = (r: Route) => r.page === route.page || (r.page === 'folders' && route.page === 'album')
-  return (
-    <header class="top">
-      <div class="brand">
-        <svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true">
-          <rect width="64" height="64" rx="14" fill="var(--accent)" />
-          <path d="M14 44h36M18 36h28M22 28h20" stroke="#fff" stroke-width="5" stroke-linecap="round" />
-        </svg>
-        <span>{info?.name ?? 'AirShelf'}</span>
-      </div>
-      <nav class="tabs" aria-label="Sections">
-        {tabs.map((t) => (
-          <a key={t.label} href={href(t.route)} class={active(t.route) ? 'active' : ''} aria-current={active(t.route) ? 'page' : undefined}>
-            {t.label}
-            {t.n !== undefined && <span class="count">{count(t.n)}</span>}
-          </a>
-        ))}
-      </nav>
-    </header>
-  )
-}
-
-function Page({ route, view }: { route: Route; view: number | null }) {
+function Page({ route, view, info }: { route: Route; view: number | null; info: Info | null }) {
   switch (route.page) {
     case 'images':
-      return <MediaPage source={sourceFor('all:image', () => MediaSource.all('image'))} route={route} view={view} empty="No photos on the phone yet." />
+      return (
+        <MediaPage
+          title="Photos"
+          noun={['photo', 'photos']}
+          total={info?.images}
+          source={sourceFor('all:image', () => MediaSource.all('image'))}
+          route={route}
+          view={view}
+          empty="There are no photos on the phone yet."
+        />
+      )
     case 'videos':
-      return <MediaPage source={sourceFor('all:video', () => MediaSource.all('video'))} route={route} view={view} empty="No videos on the phone yet." />
+      return (
+        <MediaPage
+          title="Videos"
+          noun={['video', 'videos']}
+          total={info?.videos}
+          source={sourceFor('all:video', () => MediaSource.all('video'))}
+          route={route}
+          view={view}
+          empty="There are no videos on the phone yet."
+        />
+      )
     case 'album':
       return <AlbumPage id={route.id} route={route} view={view} />
     case 'folders':
@@ -134,18 +117,37 @@ function AlbumPage({ id, route, view }: { id: string; route: Route; view: number
   const source = sourceFor('album:' + id, () => MediaSource.album(id))
   const rerender = useForceUpdate()
   useEffect(() => source.subscribe(rerender), [source])
+  const path = source.path.length ? source.path : source.folder ? [source.folder] : []
   return (
-    <>
-      <Breadcrumbs path={source.path.length ? source.path : source.folder ? [source.folder] : []} album />
-      <MediaPage source={source} route={route} view={view} empty="This album is empty." />
-    </>
+    <MediaPage
+      title={source.folder?.name ?? 'Album'}
+      noun={['item', 'items']}
+      total={source.total ?? undefined}
+      crumbs={<Breadcrumbs path={path.slice(0, -1)} />}
+      source={source}
+      route={route}
+      view={view}
+      empty="This album is empty."
+    />
   )
 }
 
 /** True when the open viewer was pushed onto history from a grid (so Back closes it). */
 let viewerPushed = false
 
-function MediaPage({ source, route, view, empty }: { source: MediaSource; route: Route; view: number | null; empty: string }) {
+interface MediaPageProps {
+  title: string
+  noun: [string, string]
+  total?: number
+  crumbs?: ComponentChildren
+  source: MediaSource
+  route: Route
+  view: number | null
+  empty: string
+}
+
+function MediaPage({ title, noun, total, crumbs, source, route, view, empty }: MediaPageProps) {
+  const [top, setTop] = useState<MediaItem | undefined>(undefined)
   const open = (i: number) => {
     viewerPushed = true
     navigate(href(route, i))
@@ -153,16 +155,23 @@ function MediaPage({ source, route, view, empty }: { source: MediaSource; route:
   useEffect(() => {
     if (view === null) viewerPushed = false
   }, [view])
+  const n = total ?? source.total
   return (
     <>
-      <Grid key={source.key} source={source} onOpen={open} emptyText={empty} />
+      <PageHeader
+        title={title}
+        crumbs={crumbs}
+        meta={n !== undefined && n !== null ? `${count(n)} ${n === 1 ? noun[0] : noun[1]}` : ' '}
+        aside={top ? <span class="date-chip">{month(top.createdAt)}</span> : null}
+      />
+      <Grid key={source.key} source={source} onOpen={open} emptyText={empty} onTopItem={setTop} />
       {view !== null && (
         <Viewer
           source={source}
           index={view}
           onIndex={(i) => navigate(href(route, i), true)}
           onClose={() => {
-            // Go back if we pushed the viewer, otherwise (opened from a link) just drop ?view.
+            // Go back if we pushed the viewer; if it was opened from a link, just drop ?view.
             if (viewerPushed) {
               viewerPushed = false
               history.back()

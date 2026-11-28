@@ -35,3 +35,12 @@ export function count(n: number): string {
     return String(n)
   }
 }
+
+/** "March 2026" */
+export function month(ms: number): string {
+  try {
+    return new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })
+  } catch {
+    return ''
+  }
+}

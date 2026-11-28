@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { listSaved, onOfflineChange, removeSaved, SavedItem, savedBlob, storageEstimate } from '../offline'
-import { bytes } from '../format'
+import { bytes, count, date } from '../format'
 import { Icon } from './Icon'
+import { PageHeader } from './Shell'
 
 /** Files saved in this browser. Works with the phone disconnected. */
 export function Offline() {
@@ -27,40 +28,61 @@ export function Offline() {
     })
   }, [])
 
-  if (error) return <p class="muted pad">{error}</p>
-  if (!items) return <div class="grid-status"><div class="spinner" /></div>
+  const total = items?.reduce((n, i) => n + i.size, 0) ?? 0
+  const meta = items?.length ? `${count(items.length)} ${items.length === 1 ? 'item' : 'items'}${total ? ` · ${bytes(total)}` : ''}` : ' '
 
   return (
     <section class="offline">
-      <p class="muted pad small">
-        Saved items stay in this browser and play without the phone. Keep this tab open: reopening the link needs the phone
-        again.
-        {estimate ? ` Using ${bytes(estimate.usage)} of ${bytes(estimate.quota)}.` : ''}
-      </p>
-      {items.length === 0 ? (
-        <p class="muted pad">Nothing saved yet. Open a photo or video and choose “Save offline”.</p>
+      <PageHeader title="Saved offline" meta={items?.length ? meta : 'Photos and videos kept in this browser'} />
+      {error ? (
+        <div class="state">
+          <p class="muted">{error}</p>
+        </div>
+      ) : !items ? (
+        <div class="state">
+          <div class="spinner" />
+        </div>
+      ) : items.length === 0 ? (
+        <div class="state empty">
+          <span class="empty-icon">
+            <Icon name="offline" size={28} />
+          </span>
+          <h2>Nothing saved yet</h2>
+          <p class="muted">
+            Open a photo or video and choose <strong>Save offline</strong>. It stays in this browser and plays even after
+            the phone leaves.
+          </p>
+        </div>
       ) : (
-        <ul class="saved">
-          {items.map((i) => (
-            <li key={i.id}>
-              <button class="saved-open" onClick={() => setOpen(i)} aria-label={`Open ${i.name}`}>
-                <Thumb blob={i.thumb} />
-                {i.type === 'video' && (
-                  <span class="tile-badge">
-                    <Icon name="play" size={14} />
+        <>
+          <ul class="saved">
+            {items.map((i) => (
+              <li key={i.id}>
+                <button class="saved-open" onClick={() => setOpen(i)} aria-label={`Open ${i.name}`}>
+                  <Thumb blob={i.thumb} />
+                  {i.type === 'video' && (
+                    <span class="tile-badge">
+                      <Icon name="play" size={12} />
+                    </span>
+                  )}
+                </button>
+                <div class="saved-meta">
+                  <span class="saved-name">{i.name}</span>
+                  <span class="muted small">
+                    {i.type === 'video' ? 'Video' : 'Photo'} · {bytes(i.size)} · saved {date(i.savedAt)}
                   </span>
-                )}
-              </button>
-              <div class="saved-meta">
-                <span class="saved-name">{i.name}</span>
-                <span class="muted small">{bytes(i.size)}</span>
-              </div>
-              <button class="icon-btn" onClick={() => removeSaved(i.id)} aria-label={`Remove ${i.name}`}>
-                <Icon name="trash" />
-              </button>
-            </li>
-          ))}
-        </ul>
+                </div>
+                <button class="icon-btn" onClick={() => removeSaved(i.id)} aria-label={`Remove ${i.name}`} title="Remove from this device">
+                  <Icon name="trash" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p class="hint">
+            Keep this tab open while away from the phone. Reopening the link needs the phone again.
+            {estimate ? ` This browser allows about ${bytes(estimate.quota)}.` : ''}
+          </p>
+        </>
       )}
       {open && <OfflineViewer item={open} onClose={() => setOpen(null)} />}
     </section>
@@ -69,10 +91,19 @@ export function Offline() {
 
 function Thumb({ blob }: { blob?: Blob }) {
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
-  useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url)
-  }, [url])
-  return url ? <img src={url} alt="" /> : <span class="folder-icon"><Icon name="album" size={32} /></span>
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url)
+    },
+    [url],
+  )
+  return url ? (
+    <img src={url} alt="" />
+  ) : (
+    <span class="folder-icon">
+      <Icon name="album" size={28} />
+    </span>
+  )
 }
 
 function OfflineViewer({ item, onClose }: { item: SavedItem; onClose: () => void }) {

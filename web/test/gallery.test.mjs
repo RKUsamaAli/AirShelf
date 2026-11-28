@@ -4,6 +4,10 @@ import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium, prerequisites, startServer, newPage, fixtures, TOKEN, PIN, sleep } from './helpers.mjs'
 
+/** Clicks a section in whichever navigation is visible (sidebar, or the phone tab bar). */
+const go = (page, label) => page.locator('.sidebar .nav a, .tabbar a').filter({ hasText: label }).locator('visible=true').first().click()
+const navText = (page) => page.textContent('.sidebar .nav')
+
 let browser, media, big
 
 before(async () => {
@@ -27,8 +31,8 @@ test('link token signs in, is removed from the address bar, and the grid loads',
   const cookies = await page.context().cookies()
   const session = cookies.find((c) => c.name === 'airshelf_session')
   assert.ok(session?.httpOnly, 'session cookie is HttpOnly')
-  assert.match(await page.textContent('.tabs'), /Images\s*34/)
-  assert.match(await page.textContent('.tabs'), /Videos\s*3/)
+  assert.match(await navText(page), /Photos\s*34/)
+  assert.match(await navText(page), /Videos\s*3/)
   // Newest first: loose.jpg was touched last among the images.
   const firstLabel = await page.getAttribute('.tile[data-index="0"]', 'aria-label')
   assert.match(firstLabel, /Photo 1 of 34/)
@@ -73,7 +77,7 @@ test('50,000 items: fast first paint, bounded DOM, jump to the end', async () =>
   await page.waitForSelector('.tile img')
   const firstPaint = Date.now() - t0
   assert.ok(firstPaint < 1500, `first gallery paint took ${firstPaint} ms`)
-  assert.match(await page.textContent('.tabs'), /Images\s*45,833/)
+  assert.match(await navText(page), /Photos\s*45,833/)
 
   const domTiles = await page.$$eval('.tile', (t) => t.length)
   assert.ok(domTiles < 200, `only nearby rows are in the DOM (${domTiles})`)
@@ -88,9 +92,9 @@ test('50,000 items: fast first paint, bounded DOM, jump to the end', async () =>
 
   // Scroll restoration when switching tabs and back.
   const y = await page.evaluate(() => window.scrollY)
-  await page.click('.tabs a:has-text("Videos")')
+  await go(page, 'Videos')
   await page.waitForSelector('.tile img')
-  await page.click('.tabs a:has-text("Images")')
+  await go(page, 'Photos')
   await page.waitForSelector('.tile[data-index="45832"]')
   assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - y) < 5, 'scroll position kept')
   assert.deepEqual(page.errors, [])
@@ -162,16 +166,17 @@ test('image viewer: full size, next/previous, swipe, Back closes it', async () =
 test('albums: nested folders, breadcrumbs, album grid', async () => {
   const page = await newPage(browser)
   await page.goto(media.link)
-  await page.click('.tabs a:has-text("Albums")')
+  await go(page, 'Albums')
   await page.waitForSelector('.folder')
   const names = await page.$$eval('.folder-name', (n) => n.map((x) => x.textContent))
   assert.deepEqual(names, ['All Photos', 'Videos', 'Unsorted', 'Camera', 'Trips', 'Videos'])
   await page.click('.folder:has-text("Trips")')
-  await page.waitForFunction(() => document.querySelector('.crumbs')?.textContent.includes('Trips'))
+  await page.waitForFunction(() => document.querySelector('.page-head h1')?.textContent === 'Trips')
   await page.click('.folder:has-text("Paris")')
   await page.waitForSelector('.tile img')
   assert.equal(await page.$$eval('.tile', (t) => t.length), 5)
-  assert.match(await page.textContent('.crumbs'), /Albums\s*›\s*Trips\s*›\s*Paris/)
+  assert.match(await page.textContent('.crumbs'), /Albums\s*\/\s*Trips/)
+  assert.equal(await page.textContent('.page-head h1'), 'Paris')
   await page.click('.crumbs a:has-text("Trips")')
   await page.waitForSelector('.folder:has-text("Rome")')
   assert.deepEqual(page.errors, [])
@@ -181,7 +186,7 @@ test('albums: nested folders, breadcrumbs, album grid', async () => {
 test('video: HEVC is converted for this browser, then plays and seeks near the end', async () => {
   const page = await newPage(browser)
   await page.goto(media.link)
-  await page.click('.tabs a:has-text("Videos")')
+  await go(page, 'Videos')
   await page.waitForSelector('.tile img')
 
   // Chromium here has no HEVC decoder, so the client asks for compat=1.
@@ -225,7 +230,7 @@ test('video: HEVC is converted for this browser, then plays and seeks near the e
 test('save for offline, then play it with the phone unreachable', async () => {
   const page = await newPage(browser)
   await page.goto(media.link)
-  await page.click('.tabs a:has-text("Videos")')
+  await go(page, 'Videos')
   await page.waitForSelector('.tile img')
   for (let i = 0; i < 3; i++) {
     await page.click(`.tile[data-index="${i}"]`)
@@ -244,7 +249,7 @@ test('save for offline, then play it with the phone unreachable', async () => {
   await page.waitForSelector('.banner', { timeout: 15000 })
   assert.match(await page.textContent('.banner'), /Can't reach the phone/)
 
-  await page.click('.tabs a:has-text("Offline")')
+  await go(page, 'Saved')
   await page.waitForSelector('.saved li')
   assert.match(await page.textContent('.saved'), /clip_h264\.mp4/)
   await page.click('.saved-open')
@@ -286,14 +291,16 @@ test('layout: no horizontal scroll on phone, tablet and TV widths; bundle has no
     const page = await newPage(browser, { viewport })
     await page.goto(media.link)
     await page.waitForSelector('.tile img')
-    for (const tab of ['Images', 'Albums', 'Offline']) {
-      await page.click(`.tabs a:has-text("${tab}")`)
+    for (const tab of ['Photos', 'Albums', 'Saved']) {
+      await go(page, tab)
       await sleep(300)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       assert.ok(overflow <= 0, `${viewport.width}px ${tab}: ${overflow}px horizontal overflow`)
     }
     // Tap targets in the header are at least 40 px tall.
-    const h = await page.$$eval('.tabs a', (as) => Math.min(...as.map((a) => a.getBoundingClientRect().height)))
+    const h = await page.$$eval('.sidebar .nav a, .tabbar a', (as) =>
+      Math.min(...as.filter((a) => a.offsetParent !== null).map((a) => a.getBoundingClientRect().height)),
+    )
     assert.ok(h >= 40, `tab height ${h}`)
     assert.deepEqual(page.errors, [])
     await page.context().close()

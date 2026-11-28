@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import preact from '@preact/preset-vite'
 
@@ -6,8 +7,11 @@ import preact from '@preact/preset-vite'
 // airshelf-dev server (see docs/DEVELOPMENT.md).
 const api = process.env.AIRSHELF_API ?? 'http://127.0.0.1:8090'
 
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
 export default defineConfig({
   plugins: [preact()],
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: {
     outDir: '../ios/AirShelf/WebClient',
     emptyOutDir: true,

@@ -4,6 +4,7 @@ import { href } from '../router'
 import { count } from '../format'
 import { LazyImg } from './LazyImg'
 import { Icon } from './Icon'
+import { PageHeader } from './Shell'
 
 /** One level of folders and albums. Only that level is fetched. */
 export function Folders({ parent }: { parent: string | null }) {
@@ -24,39 +25,47 @@ export function Folders({ parent }: { parent: string | null }) {
     }
   }, [parent, attempt])
 
+  const path = listing?.path ?? []
+  const here = path[path.length - 1]
   return (
     <section>
-      <Breadcrumbs path={listing?.path ?? []} />
+      <PageHeader
+        title={parent ? here?.name ?? '\u00a0' : 'Albums'}
+        crumbs={parent ? <Breadcrumbs path={path.slice(0, -1)} /> : undefined}
+        meta={listing ? `${count(listing.folders.length)} ${listing.folders.length === 1 ? 'album' : 'albums'}` : '\u00a0'}
+      />
       {error ? (
-        <div class="retry">
-          <p>Couldn't load folders from the phone.</p>
+        <div class="state">
+          <p>Couldn't load albums from the phone.</p>
           <button class="btn" onClick={() => setAttempt((a) => a + 1)}>
             Try again
           </button>
         </div>
       ) : !listing ? (
-        <div class="grid-status">
+        <div class="state">
           <div class="spinner" />
         </div>
       ) : listing.folders.length === 0 ? (
-        <p class="muted pad">No albums here.</p>
+        <div class="state">
+          <p class="muted">No albums here.</p>
+        </div>
       ) : (
         <ul class="folders">
           {listing.folders.map((f) => (
             <li key={f.id}>
               <a class="folder" href={f.kind === 'folder' ? href({ page: 'folders', parent: f.id }) : href({ page: 'album', id: f.id })}>
-                <div class="folder-cover">
+                <div class={`folder-cover ${f.kind === 'folder' ? 'is-folder' : ''}`}>
                   {f.coverId ? (
                     <LazyImg src={urls.thumb(f.coverId, f.coverVersion, 300)} />
                   ) : (
                     <span class="folder-icon">
-                      <Icon name={f.kind === 'folder' ? 'folder' : 'album'} size={40} />
+                      <Icon name={f.kind === 'folder' ? 'folder' : 'album'} size={36} />
                     </span>
                   )}
                 </div>
                 <span class="folder-name">{f.name}</span>
-                <span class="muted small">
-                  {f.kind === 'folder' ? `${count(f.count)} ${f.count === 1 ? 'item' : 'items'}` : count(f.count)}
+                <span class="folder-meta">
+                  {f.kind === 'folder' ? `${count(f.count)} ${f.count === 1 ? 'album' : 'albums'}` : f.count === 0 ? 'Empty' : `${count(f.count)} ${f.count === 1 ? 'item' : 'items'}`}
                 </span>
               </a>
             </li>
@@ -67,22 +76,17 @@ export function Folders({ parent }: { parent: string | null }) {
   )
 }
 
-/** Albums › Trips › Paris. The last crumb is the current page. */
-export function Breadcrumbs({ path, album }: { path: Crumb[]; album?: boolean }) {
-  const crumbs = path.map((c, i) => {
-    const last = i === path.length - 1
-    if (last) return <span aria-current="page">{c.name}</span>
-    return <a href={href({ page: 'folders', parent: c.id })}>{c.name}</a>
-  })
+/** Albums › Trips: links to the ancestors of the current page. */
+export function Breadcrumbs({ path }: { path: Crumb[] }) {
   return (
     <nav class="crumbs" aria-label="Breadcrumb">
-      {path.length === 0 && !album ? <span aria-current="page">Albums</span> : <a href={href({ page: 'folders', parent: null })}>Albums</a>}
-      {crumbs.map((c, i) => (
-        <span key={i}>
+      <a href={href({ page: 'folders', parent: null })}>Albums</a>
+      {path.map((c) => (
+        <span key={c.id}>
           <span class="sep" aria-hidden="true">
-            ›
+            /
           </span>
-          {c}
+          <a href={href({ page: 'folders', parent: c.id })}>{c.name}</a>
         </span>
       ))}
     </nav>

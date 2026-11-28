@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { useForceUpdate } from '../hooks'
 import { MediaItem, urls } from '../api'
 import { MediaSource } from '../source'
@@ -34,24 +34,28 @@ export function Viewer({ source, index, onIndex, onClose }: Props) {
     if (next >= 0 && next < total) onIndex(next)
   }
 
-  // Keyboard: arrows (also TV remotes), Escape / Backspace to close.
-  useEffect(() => {
+  // Keyboard: arrows (also TV remotes), Escape to close. Attached before
+  // paint and only once, reading the latest handlers through a ref, so a key
+  // pressed right after the viewer opens is never missed.
+  const keys = useRef({ go, onClose })
+  keys.current = { go, onClose }
+  useLayoutEffect(() => {
     const on = (e: KeyboardEvent) => {
       const inVideo = (e.target as HTMLElement)?.tagName === 'VIDEO'
       if (e.key === 'Escape') {
         e.preventDefault()
-        onClose()
+        keys.current.onClose()
       } else if (!inVideo && e.key === 'ArrowRight') {
         e.preventDefault()
-        go(1)
+        keys.current.go(1)
       } else if (!inVideo && e.key === 'ArrowLeft') {
         e.preventDefault()
-        go(-1)
+        keys.current.go(-1)
       }
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  })
+  }, [])
 
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true })

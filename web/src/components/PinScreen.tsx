@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { api, ApiError } from '../api'
-import { Icon } from './Icon'
+import { Mark } from './Icon'
 
 /** 4-digit PIN entry with a big keypad, usable by touch, keyboard or TV remote. */
 export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
@@ -56,11 +56,9 @@ export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
   return (
     <main class="pin">
       <div class="pin-card">
-        <span class="pin-icon">
-          <Icon name="lock" size={32} />
-        </span>
+        <Mark size={44} />
         <h1>Enter the PIN</h1>
-        <p class="muted">It's shown in AirShelf on the phone, under the QR code.</p>
+        <p class="muted">Find it in AirShelf on the phone, below the QR code.</p>
         <input
           ref={input}
           class="pin-input"
@@ -92,15 +90,18 @@ export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
             </button>
           ))}
           <button onClick={() => setPin(pin.slice(0, -1))} aria-label="Delete">
-            ⌫
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 6h10a1.5 1.5 0 011.5 1.5v9A1.5 1.5 0 0119 18H9l-5.5-6zM12.5 9.5l5 5M17.5 9.5l-5 5" />
+            </svg>
           </button>
           <button onClick={() => type('0')} disabled={lockedFor > 0}>
             0
           </button>
-          <button onClick={() => submit(pin)} disabled={pin.length !== 4 || lockedFor > 0} aria-label="Unlock">
-            OK
+          <button class="key-ok" onClick={() => submit(pin)} disabled={pin.length !== 4 || lockedFor > 0} aria-label="Unlock">
+            Open
           </button>
         </div>
+        <p class="pin-foot">Scanning the QR code signs you in without a PIN.</p>
       </div>
     </main>
   )

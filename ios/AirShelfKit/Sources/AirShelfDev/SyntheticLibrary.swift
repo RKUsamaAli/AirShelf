@@ -52,7 +52,8 @@ final class SyntheticLibrary: MediaLibrary, @unchecked Sendable {
 
     func folders(parent: String?) async throws -> FolderListing {
         if parent == nil {
-            let years = FolderEntry(id: "years", name: "By year", kind: .folder, count: albumCount)
+            let years = FolderEntry(id: "years", name: "By year", kind: .folder, count: albumCount,
+                                    coverId: "s1", coverVersion: item(1).version)
             let recents = FolderEntry(id: "a-all", name: "Recents", kind: .album, count: count,
                                       coverId: "s0", coverVersion: item(0).version)
             return FolderListing(folders: [recents, years], path: [])

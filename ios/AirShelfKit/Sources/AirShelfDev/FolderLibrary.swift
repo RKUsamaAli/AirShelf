@@ -266,7 +266,15 @@ final class FolderLibrary: MediaLibrary, @unchecked Sendable {
             return entry(albumID: MediaID.encode(rel), name: name(of: rel), items: dirMedia[rel] ?? [])
         }
         let own = (dirMedia[rel]?.isEmpty == false) ? 1 : 0
-        return FolderEntry(id: MediaID.encode(rel), name: name(of: rel), kind: .folder, count: children.count + own)
+        let cover = newestDescendant(rel)
+        return FolderEntry(id: MediaID.encode(rel), name: name(of: rel), kind: .folder, count: children.count + own,
+                           coverId: cover?.item.id, coverVersion: cover?.item.version)
+    }
+
+    /// Newest item anywhere under `rel`, for folder covers.
+    private func newestDescendant(_ rel: String) -> Entry? {
+        let prefix = rel + "/"
+        return all.first { e in (MediaID.decode(e.item.id) ?? "").hasPrefix(prefix) }
     }
 
     private func entry(albumID: String, name: String, items: [Entry]) -> FolderEntry {

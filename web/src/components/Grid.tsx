@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { useForceUpdate } from '../hooks'
-import { urls } from '../api'
+import { MediaItem, urls } from '../api'
 import { MediaSource } from '../source'
 import { duration } from '../format'
 import { LazyImg } from './LazyImg'
@@ -9,6 +9,8 @@ interface Props {
   source: MediaSource
   onOpen: (index: number) => void
   emptyText?: string
+  /** Called with the first item in view, for the month label. */
+  onTopItem?: (item: MediaItem | undefined) => void
 }
 
 const GAP = 3
@@ -26,7 +28,7 @@ function columnsFor(width: number): number {
  * so a 50,000-item library costs the same as a 100-item one. Pages of 100 are
  * loaded on demand for whatever range is on screen.
  */
-export function Grid({ source, onOpen, emptyText = 'Nothing here yet.' }: Props) {
+export function Grid({ source, onOpen, emptyText = 'Nothing here yet.', onTopItem }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const rerender = useForceUpdate()
   const [width, setWidth] = useState(0)
@@ -97,6 +99,13 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.' }: Props)
   const from = firstRow * cols
   const to = Math.min(total - 1, (lastRow + 1) * cols - 1)
 
+  // The first fully visible row, under the sticky header.
+  const topIndex = Math.max(0, Math.floor((relTop + 72) / rowH)) * cols
+  const topItem = source.get(Math.min(topIndex, Math.max(0, total - 1)))
+  useEffect(() => {
+    onTopItem?.(topItem)
+  }, [topItem?.id])
+
   useEffect(() => {
     if (total > 0 && to >= from) source.ensureRange(from, to)
   }, [source, from, to, total, source.attempt])
@@ -116,7 +125,7 @@ export function Grid({ source, onOpen, emptyText = 'Nothing here yet.' }: Props)
     const target = Math.max(0, Math.min(total - 1, index))
     const row = Math.floor(target / cols)
     const y = win.top + row * rowH
-    const header = 120
+    const header = 140
     if (y < window.scrollY + header) window.scrollTo(0, Math.max(0, y - header))
     else if (y + rowH > window.scrollY + window.innerHeight) window.scrollTo(0, y + rowH - window.innerHeight + 8)
     // Focus right away when the tile is already rendered, so fast key

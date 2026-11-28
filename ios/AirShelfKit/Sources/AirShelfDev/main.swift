@@ -18,6 +18,7 @@ import AirShelfServer
 //   --pin NNNN         fixed PIN (default random)
 //   --token HEX        fixed token (default random)
 //   --idle MINUTES     idle auto-stop (default 30, 0 = never)
+//   --name TEXT        device name shown in the gallery
 
 func arg(_ name: String) -> String? {
     let args = CommandLine.arguments
@@ -42,7 +43,7 @@ if let n = arg("--synthetic").flatMap(Int.init) {
 } else if let dir = arg("--media") {
     var isDir: ObjCBool = false
     guard FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue else { fail("No such folder: \(dir)") }
-    library = FolderLibrary(root: URL(fileURLWithPath: dir), cache: cache)
+    library = FolderLibrary(root: URL(fileURLWithPath: dir), cache: cache, deviceName: arg("--name") ?? "AirShelf Dev")
 } else {
     fail("Pass --media DIR or --synthetic N. See the comment at the top of main.swift.")
 }
