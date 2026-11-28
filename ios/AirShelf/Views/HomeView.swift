@@ -15,6 +15,9 @@ struct HomeView: View {
                     IdleList()
                 }
             }
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("AirShelf")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -107,6 +110,11 @@ private struct SharingList: View {
     var body: some View {
         List {
             Section {
+                StatusHeader(symbol: "dot.radiowaves.left.and.right", title: "Sharing",
+                             detail: sinceText, tint: Color.accentColor)
+            }
+
+            Section {
                 VStack(spacing: 14) {
                     if let link = sharing.link {
                         QRCodeView(text: link)
@@ -122,6 +130,7 @@ private struct SharingList: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
+                .listRowSeparator(.hidden)
 
                 if let link = sharing.link {
                     HStack {
@@ -163,11 +172,6 @@ private struct SharingList: View {
                             .accessibilityLabel("PIN \(pin.map(String.init).joined(separator: " "))")
                     }
                 }
-            } header: {
-                StatusHeader(symbol: "dot.radiowaves.left.and.right", title: "Sharing",
-                             detail: sinceText, tint: Color.accentColor)
-                    .textCase(nil)
-                    .padding(.bottom, 4)
             }
 
             Section(header: Text("Status"),
@@ -196,6 +200,7 @@ private struct SharingList: View {
                         .padding(.vertical, 6)
                 }
                 .buttonStyle(.bordered)
+                .tint(.red)
                 .controlSize(.large)
             }
         }
@@ -205,7 +210,7 @@ private struct SharingList: View {
         guard let start = sharing.startedAt else { return "Ready for devices to connect." }
         let f = DateFormatter()
         f.timeStyle = .short
-        return "Since \(f.string(from: start)). Idle sharing stops by itself."
+        return "Since \(f.string(from: start)). Stops by itself when idle."
     }
 
     /// The address without the long token, easier to read out and type.

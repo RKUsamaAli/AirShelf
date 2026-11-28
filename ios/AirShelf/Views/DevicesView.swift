@@ -42,19 +42,14 @@ private struct DeviceRow: View {
                 .foregroundStyle(Color.accentColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(device.name).font(.body.weight(.semibold))
-                Text("\(ByteCountFormatter.string(fromByteCount: device.bytesSent, countStyle: .file)) sent · \(device.requests) requests")
+                Text("\(ByteCountFormatter.string(fromByteCount: device.bytesSent, countStyle: .file)) sent · \(device.ip ?? "unknown address")")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text(lastSeen)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
-            if let ip = device.ip {
-                Text(ip)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.tertiary)
-            }
+            Spacer(minLength: 0)
         }
         .padding(.vertical, 4)
     }

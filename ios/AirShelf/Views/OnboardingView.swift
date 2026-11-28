@@ -50,7 +50,9 @@ struct OnboardingView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+            .padding(.bottom, 48)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
