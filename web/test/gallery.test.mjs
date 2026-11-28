@@ -1,0 +1,325 @@
+// End-to-end tests of the web gallery against the real Swift server.
+// Run with `npm test` (from web/). See docs/DEVELOPMENT.md.
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium, prerequisites, startServer, newPage, fixtures, TOKEN, PIN, sleep } from './helpers.mjs'
+
+/** Clicks a section in whichever navigation is visible (sidebar, or the phone tab bar). */
+const go = (page, label) => page.locator('.sidebar .nav a, .tabbar a').filter({ hasText: label }).locator('visible=true').first().click()
+const navText = (page) => page.textContent('.sidebar .nav')
+
+let browser, media, big
+
+before(async () => {
+  prerequisites()
+  browser = await chromium.launch()
+  media = await startServer(['--media', fixtures])
+  big = await startServer(['--synthetic', '50000', '--video', `${fixtures}/Videos/clip_h264.mp4`])
+})
+
+after(async () => {
+  await browser?.close()
+  media?.stop()
+  big?.stop()
+})
+
+test('link token signs in, is removed from the address bar, and the grid loads', async () => {
+  const page = await newPage(browser)
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  assert.equal(new URL(page.url()).searchParams.get('t'), null, 'token must not stay in the URL')
+  const cookies = await page.context().cookies()
+  const session = cookies.find((c) => c.name === 'gallerybeam_session')
+  assert.ok(session?.httpOnly, 'session cookie is HttpOnly')
+  assert.match(await navText(page), /Photos\s*34/)
+  assert.match(await navText(page), /Videos\s*3/)
+  // Newest first: loose.jpg was touched last among the images.
+  const firstLabel = await page.getAttribute('.tile[data-index="0"]', 'aria-label')
+  assert.match(firstLabel, /Photo 1 of 34/)
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('PIN: wrong attempts are counted, lockout after five, right PIN works', async () => {
+  const page = await newPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  await page.goto(media.base + '/')
+  await page.waitForSelector('.keypad')
+  const type = async (pin) => {
+    for (const d of pin) await page.click(`.keypad button:text-is("${d}")`)
+  }
+  await type('1111')
+  await page.waitForFunction(() => /Wrong PIN\. 4 tries left/.test(document.querySelector('.pin-msg')?.textContent ?? ''))
+  await type(PIN)
+  await page.waitForSelector('.tile img')
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+
+  // A separate server so the lockout doesn't affect other tests.
+  const s = await startServer(['--media', fixtures])
+  const p2 = await newPage(browser)
+  await p2.goto(s.base + '/')
+  await p2.waitForSelector('.keypad')
+  for (let i = 0; i < 5; i++) {
+    await p2.fill('.pin-input', '')
+    await p2.locator('.pin-input').pressSequentially('0000')
+    await sleep(150)
+  }
+  await p2.waitForFunction(() => /Too many wrong PINs\. Try again in \d+ s/.test(document.querySelector('.pin-msg')?.textContent ?? ''))
+  assert.equal(await p2.isDisabled('.keypad button:text-is("5")'), true)
+  await p2.context().close()
+  s.stop()
+})
+
+test('50,000 items: fast first paint, bounded DOM, jump to the end', async () => {
+  const page = await newPage(browser)
+  const t0 = Date.now()
+  await page.goto(big.link)
+  await page.waitForSelector('.tile img')
+  const firstPaint = Date.now() - t0
+  assert.ok(firstPaint < 1500, `first gallery paint took ${firstPaint} ms`)
+  assert.match(await navText(page), /Photos\s*45,833/)
+
+  const domTiles = await page.$$eval('.tile', (t) => t.length)
+  assert.ok(domTiles < 200, `only nearby rows are in the DOM (${domTiles})`)
+
+  // Jump to the very bottom: the last page loads without loading those in between.
+  const requests = []
+  page.on('request', (r) => r.url().includes('/api/media') && requests.push(r.url()))
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await page.waitForSelector('.tile[data-index="45832"]:not(.is-pending)')
+  assert.ok(requests.length <= 2, `jumping fetched ${requests.length} pages`)
+  assert.ok((await page.$$eval('.tile', (t) => t.length)) < 200)
+
+  // Scroll restoration when switching tabs and back.
+  const y = await page.evaluate(() => window.scrollY)
+  await go(page, 'Videos')
+  await page.waitForSelector('.tile img')
+  await go(page, 'Photos')
+  await page.waitForSelector('.tile[data-index="45832"]')
+  assert.ok(Math.abs((await page.evaluate(() => window.scrollY)) - y) < 5, 'scroll position kept')
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('keyboard / TV remote navigation in the grid and viewer', async () => {
+  const page = await newPage(browser)
+  await page.goto(big.link)
+  await page.waitForSelector('.tile img')
+  await page.focus('.tile[data-index="0"]')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowDown')
+  const cols = await page.evaluate(() => {
+    const a = document.querySelector('.tile[data-index="0"]').getBoundingClientRect()
+    let n = 1
+    while (document.querySelector(`.tile[data-index="${n}"]`)?.getBoundingClientRect().top === a.top) n++
+    return n
+  })
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.index), String(1 + cols))
+  // Far down: focus follows and the grid scrolls.
+  for (let i = 0; i < 12; i++) await page.keyboard.press('PageDown')
+  const idx = 1 + cols + 12 * cols * 4
+  await page.waitForFunction((n) => document.activeElement?.dataset?.index === String(n), idx, { timeout: 5000 })
+  assert.ok(await page.evaluate(() => window.scrollY > 1000))
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('.viewer')
+  assert.match(await page.textContent('.viewer-title'), new RegExp(`${(idx + 1).toLocaleString()} / 45,833`))
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction((n) => document.querySelector('.viewer-title').textContent.includes(`${n} / 45,833`), (idx + 2).toLocaleString())
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.viewer', { state: 'detached' })
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('image viewer: full size, next/previous, swipe, Back closes it', async () => {
+  const page = await newPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  await page.click('.tile[data-index="1"]')
+  await page.waitForSelector('.zoom img.is-loaded')
+  const src = await page.getAttribute('.zoom img', 'src')
+  assert.match(src, /^\/image\/[A-Za-z0-9_-]+\?v=\d+$/)
+  // The image fits the stage (no overflow).
+  const fits = await page.evaluate(() => {
+    const s = document.querySelector('.viewer-stage').getBoundingClientRect()
+    const i = document.querySelector('.zoom img').getBoundingClientRect()
+    return i.width <= s.width + 1 && i.height <= s.height + 1
+  })
+  assert.ok(fits)
+  assert.match(await page.textContent('.viewer-title'), /2 \/ 34/)
+
+  // Swipe left = next.
+  const box = await page.locator('.zoom').boundingBox()
+  await page.dispatchEvent('.zoom', 'pointerdown', { pointerId: 1, clientX: box.x + 300, clientY: box.y + 300, isPrimary: true })
+  await page.dispatchEvent('.zoom', 'pointermove', { pointerId: 1, clientX: box.x + 150, clientY: box.y + 305, isPrimary: true })
+  await page.dispatchEvent('.zoom', 'pointerup', { pointerId: 1, clientX: box.x + 60, clientY: box.y + 305, isPrimary: true })
+  await page.waitForFunction(() => document.querySelector('.viewer-title').textContent.includes('3 / 34'))
+
+  await page.goBack()
+  await page.waitForSelector('.viewer', { state: 'detached' })
+  assert.ok(!page.url().includes('view='), page.url())
+  assert.ok(await page.isVisible('.tile'))
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('albums: nested folders, breadcrumbs, album grid', async () => {
+  const page = await newPage(browser)
+  await page.goto(media.link)
+  await go(page, 'Albums')
+  await page.waitForSelector('.folder')
+  const names = await page.$$eval('.folder-name', (n) => n.map((x) => x.textContent))
+  assert.deepEqual(names, ['All Photos', 'Videos', 'Unsorted', 'Camera', 'Trips', 'Videos'])
+  await page.click('.folder:has-text("Trips")')
+  await page.waitForFunction(() => document.querySelector('.page-head h1')?.textContent === 'Trips')
+  await page.click('.folder:has-text("Paris")')
+  await page.waitForSelector('.tile img')
+  assert.equal(await page.$$eval('.tile', (t) => t.length), 5)
+  assert.match(await page.textContent('.crumbs'), /Albums\s*\/\s*Trips/)
+  assert.equal(await page.textContent('.page-head h1'), 'Paris')
+  await page.click('.crumbs a:has-text("Trips")')
+  await page.waitForSelector('.folder:has-text("Rome")')
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('video: HEVC is converted for this browser, then plays and seeks near the end', async () => {
+  const page = await newPage(browser)
+  await page.goto(media.link)
+  await go(page, 'Videos')
+  await page.waitForSelector('.tile img')
+
+  // Chromium here has no HEVC decoder, so the client asks for compat=1.
+  await page.click('.tile[aria-label^="Video"] >> nth=0')
+  await page.waitForSelector('video.video', { timeout: 60000 })
+  assert.match(await page.getAttribute('video.video', 'src'), /compat=1/)
+  await page.waitForFunction(() => document.querySelector('video.video').readyState >= 2, null, { timeout: 30000 })
+  await page.keyboard.press('Escape')
+
+  // Big H.264 file: seek to near the end, which needs a Range request.
+  const ranges = []
+  page.on('request', (r) => r.url().includes('/video/') && r.headers().range && ranges.push(r.headers().range))
+  const index = await page.$$eval('.tile', (tiles) => tiles.findIndex((t) => t.getAttribute('aria-label')?.startsWith('Video')))
+  await page.evaluate(() => (location.hash = '#/videos'))
+  // Find big_seek.mp4 by opening each video until the title matches.
+  for (let i = 0; i < 3; i++) {
+    await page.click(`.tile[data-index="${i}"]`)
+    await page.waitForSelector('.viewer-title strong')
+    if ((await page.textContent('.viewer-title strong')) === 'big_seek.mp4') break
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.viewer', { state: 'detached' })
+  }
+  assert.equal(await page.textContent('.viewer-title strong'), 'big_seek.mp4')
+  await page.waitForFunction(() => document.querySelector('video.video')?.readyState >= 1, null, { timeout: 15000 })
+  const ok = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const v = document.querySelector('video.video')
+        v.muted = true
+        v.addEventListener('seeked', () => resolve({ t: v.currentTime, err: v.error?.code ?? null }), { once: true })
+        v.currentTime = v.duration - 2
+      }),
+  )
+  assert.ok(ok.t > 27, `seeked to ${ok.t}`)
+  assert.equal(ok.err, null)
+  assert.ok(index >= 0)
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('save for offline, then play it with the phone unreachable', async () => {
+  const page = await newPage(browser)
+  await page.goto(media.link)
+  await go(page, 'Videos')
+  await page.waitForSelector('.tile img')
+  for (let i = 0; i < 3; i++) {
+    await page.click(`.tile[data-index="${i}"]`)
+    await page.waitForSelector('.viewer-title strong')
+    if ((await page.textContent('.viewer-title strong')) === 'clip_h264.mp4') break
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.viewer', { state: 'detached' })
+  }
+  await page.waitForSelector('button:has-text("Save offline"):not([disabled])', { timeout: 15000 })
+  await page.click('button:has-text("Save offline")')
+  await page.waitForSelector('button:has-text("Saved")', { timeout: 30000 })
+  await page.keyboard.press('Escape')
+
+  // Cut the phone off: every request to the server now fails.
+  await page.route('**/*', (route) => route.abort('internetdisconnected'))
+  await page.waitForSelector('.banner', { timeout: 15000 })
+  assert.match(await page.textContent('.banner'), /Can't reach the phone/)
+
+  await go(page, 'Saved')
+  await page.waitForSelector('.saved li')
+  assert.match(await page.textContent('.saved'), /clip_h264\.mp4/)
+  await page.click('.saved-open')
+  await page.waitForSelector('.viewer video')
+  const playable = await page.waitForFunction(() => {
+    const v = document.querySelector('.viewer video')
+    return v && v.readyState >= 2 && v.duration > 11 && v.src.startsWith('blob:')
+  }, null, { timeout: 15000 })
+  assert.ok(await playable.jsonValue())
+  await page.keyboard.press('Escape')
+
+  // Phone back: banner goes away.
+  await page.unroute('**/*')
+  await page.waitForSelector('.banner', { state: 'detached', timeout: 15000 })
+
+  // Remove it again.
+  await page.click('.saved li .icon-btn')
+  await page.waitForSelector('text=Nothing saved yet')
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('download link serves the original as an attachment', async () => {
+  const page = await newPage(browser)
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  await page.click('.tile[data-index="0"]')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('a[aria-label="Download original"]')])
+  assert.equal(download.suggestedFilename(), 'loose.jpg')
+  await page.context().close()
+})
+
+test('layout: no horizontal scroll on phone, tablet and TV widths; bundle has no external URLs', async () => {
+  for (const viewport of [
+    { width: 360, height: 740 },
+    { width: 820, height: 1180 },
+    { width: 1920, height: 1080 },
+  ]) {
+    const page = await newPage(browser, { viewport })
+    await page.goto(media.link)
+    await page.waitForSelector('.tile img')
+    for (const tab of ['Photos', 'Albums', 'Saved']) {
+      await go(page, tab)
+      await sleep(300)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      assert.ok(overflow <= 0, `${viewport.width}px ${tab}: ${overflow}px horizontal overflow`)
+    }
+    // Tap targets in the header are at least 40 px tall.
+    const h = await page.$$eval('.sidebar .nav a, .tabbar a', (as) =>
+      Math.min(...as.filter((a) => a.offsetParent !== null).map((a) => a.getBoundingClientRect().height)),
+    )
+    assert.ok(h >= 40, `tab height ${h}`)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  }
+  const page = await newPage(browser)
+  const external = []
+  page.on('request', (r) => !r.url().startsWith(media.base) && !r.url().startsWith('data:') && !r.url().startsWith('blob:') && external.push(r.url()))
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  assert.deepEqual(external, [])
+  await page.context().close()
+})
+
+test('kicked device is shown as disconnected (403 blocked)', async () => {
+  const page = await newPage(browser)
+  // Simulate the server answering "blocked" for this device.
+  await page.route('**/api/info', (r) => r.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"blocked"}' }))
+  await page.goto(media.link)
+  await page.waitForSelector('text=Disconnected')
+  await page.context().close()
+  assert.ok(TOKEN.length === 32)
+})

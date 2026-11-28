@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1a1a1e;background:#fff}
+.sheet{width:1200px;padding:44px 48px 48px}
+.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #e6e6e9;padding-bottom:16px;margin-bottom:28px}
+.top h1{margin:0;font-size:26px;letter-spacing:-.02em}.top .tag{color:#6e6e78}
+.row{display:grid;grid-template-columns:300px 1fr;gap:40px}
+.hero img{width:300px;height:300px;border-radius:66px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 18px 40px rgba(0,0,0,.14)}
+.hero img.flat{border-radius:0;box-shadow:none}
+.meaning h2{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#6e6e78}
+.meaning p{margin:0 0 18px;font-size:16px;max-width:600px}
+.marks{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.mark{display:flex;align-items:center;gap:14px;padding:22px 24px;border-radius:14px;border:1px solid #e6e6e9}
+.mark.dark{background:#121214;border-color:#121214;color:#ececf0}
+.mark img{width:48px;height:48px;border-radius:11px}
+.word{font-size:30px;font-weight:680;letter-spacing:-.025em}
+.small{display:flex;gap:14px;align-items:stretch}
+.box{flex:1;border:1px solid #e6e6e9;border-radius:14px;padding:16px 18px}
+.box h3{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#6e6e78}
+.home{display:flex;gap:18px;align-items:flex-end;padding:14px;border-radius:12px;background:linear-gradient(#cfd8e3,#9fb0c4)}
+.home figure{margin:0;text-align:center;color:#fff;font-size:11px;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.home img{width:60px;height:60px;border-radius:13.5px;display:block;margin-bottom:5px}
+.home .other{width:60px;height:60px;border-radius:13.5px;background:rgba(255,255,255,.55);margin-bottom:5px}
+.tabs{display:flex;gap:2px;background:#dfe1e5;border-radius:10px 10px 0 0;padding:7px 8px 0}
+.tab{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:8px 8px 0 0;font-size:12.5px;color:#3c4043}
+.tab.on{background:#fff}.tab img{width:16px;height:16px}
+.tab .x{color:#888;margin-left:6px}
+.addr{background:#fff;border:1px solid #dfe1e5;border-top:0;padding:8px 12px;font-size:12px;color:#5f6368;border-radius:0 0 10px 10px}
+.tabs.dark{background:#202124}.tabs.dark .tab{color:#bdc1c6}.tabs.dark .tab.on{background:#35363a;color:#e8eaed}
+.addr.dark{background:#35363a;border-color:#202124;color:#9aa0a6}
+.px{display:flex;gap:16px;align-items:flex-end}
+.px figure{margin:0;text-align:center;font-size:11px;color:#6e6e78}
+.px img.p16{width:96px;height:96px;image-rendering:pixelated}
+.px img.p32{width:96px;height:96px;image-rendering:pixelated}
+.px img.real16{width:16px;height:16px}.px img.real32{width:32px;height:32px}
+</style></head><body><div class="sheet" id="sheet"></div>
+<script>
+const C = {
+ a:{name:'Concept A — Beam Frame',tag:'Friendly, photo-first',color:'#0E7A67',beam:'#E8A60F',beamDark:'#F7C04A',dark:'#5FD3B8',
+    meaning:'A photo frame with a signal beaming out of its corner: your gallery, sent through the air. Anyone recognises it at a glance as "photos" plus "wireless". The teal and warm amber feel calm and personal, like family photos.'},
+ b:{name:'Concept B — G Beam',tag:'Bold monogram, premium',color:'#16182B',beam:'#FF6A4D',beamDark:'#FF6A4D',dark:'#ffffff',
+    meaning:'The G of Gallerybeam, with its crossbar continuing out as rays of light. It reads as a lens or spotlight. It\'s a confident brand mark that works well very small and on dark screens like TVs.'},
+ c:{name:'Concept C — Projector',tag:'Playful, says exactly what it does',color:'#2E4FE0',beam:'#E9A800',beamDark:'#FFD166',dark:'#8FA6FF',
+    meaning:'A stack of photos with a beam of light projecting forward, like a slide projector putting your gallery on the big screen. It explains the product best: your phone\'s photos, shown on another screen.'},
+ d:{name:'Concept D — Gallery Spotlight',tag:'Elegant, art-gallery feel',color:'#1F1D1A',beam:'#B8860B',beamDark:'#E9B44C',
+    meaning:'A gallery spotlight shining down on a framed picture, the way museums light their best works. "Gallery" and "beam" in one image, with a warm, premium mood: your photos treated like art.'},
+ e:{name:'Concept E — Sunrise',tag:'Warm, optimistic',color:'#FF6B3D',beam:'#E85A2C',beamDark:'#FF8A61',
+    meaning:'A sun rising out of a photo, its rays beaming outward. Memories glowing as they come to light. Cheerful and very easy to spot on a home screen, and the shape is simple enough to work as a favicon.'},
+ f:{name:'Concept F — Flying Tile',tag:'Modern, tech-forward',color:'#5B3FD9',beam:'#5B3FD9',beamDark:'#8F7BFF',
+    meaning:'A photo grid where one tile lifts out and flies off, leaving its slot behind. It shows exactly what happens: a picture leaves your gallery and goes to another screen. Clean, geometric and app-like.'},
+ g:{name:'Concept G — Phone to Screen',tag:'Literal, instantly understood',color:'#1C1C1E',beam:'#FF5A36',beamDark:'#FF7A5C',
+    meaning:'A phone beaming a picture up to a big screen. It explains the whole product with no words: your phone, your photos, any screen. A light background makes it stand out among dark app icons.'},
+};
+const k = location.hash.slice(1); const c = C[k];
+const word = (dark) => `<span class="word"><span style="color:${dark ? '#ececf0' : (k==='b'?'#16182B':'#1a1a1e')}">Gallery</span><span style="color:${dark ? c.beamDark : ((k==='a'||k==='f')?c.color:c.beam)}">beam</span></span>`;
+document.getElementById('sheet').innerHTML = `
+<div class="top"><h1>${c.name}</h1><span class="tag">${c.tag}</span></div>
+<div class="row">
+ <div class="hero"><img src="${k}-icon.svg"></div>
+ <div>
+  <div class="meaning"><h2>Meaning</h2><p>${c.meaning}</p></div>
+  <div class="marks">
+   <div class="mark"><img src="${k}-icon.svg">${word(false)}</div>
+   <div class="mark dark"><img src="${k}-icon.svg">${word(true)}</div>
+  </div>
+  <div class="small">
+   <div class="box"><h3>Home screen</h3><div class="home">
+     <figure><div class="other"></div>Photos</figure><figure><img src="${k}-icon.svg">Gallerybeam</figure><figure><div class="other"></div>Camera</figure></div></div>
+   <div class="box"><h3>Favicon in a browser tab</h3>
+     <div class="tabs"><div class="tab on"><img src="${k}-favicon.svg">Gallerybeam<span class="x">×</span></div><div class="tab">New Tab</div></div>
+     <div class="addr">172.20.10.1:8080</div>
+     <div style="height:8px"></div>
+     <div class="tabs dark"><div class="tab on"><img src="${k}-favicon.svg">Gallerybeam<span class="x">×</span></div><div class="tab">New Tab</div></div>
+     <div class="addr dark">172.20.10.1:8080</div></div>
+   <div class="box" style="flex:.8"><h3>Favicon, real size and zoomed</h3><div class="px">
+     <figure><img class="real16" src="${k}-favicon.svg"><br>16</figure>
+     <figure><img class="real32" src="${k}-favicon.svg"><br>32</figure>
+     <figure><canvas id="z" width="16" height="16" style="width:96px;height:96px;image-rendering:pixelated"></canvas><br>16 px ×6</figure></div></div>
+  </div>
+ </div>
+</div>`;
+const img = new Image(); img.onload = () => { document.getElementById('z').getContext('2d').drawImage(img, 0, 0, 16, 16); document.body.dataset.ready = 1 }; img.src = k + '-favicon.svg';
+</script></body></html>

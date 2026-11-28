@@ -1,0 +1,76 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var sharing: SharingController
+    @State private var portText = ""
+
+    private var version: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "\(v) (\(b))"
+    }
+
+    var body: some View {
+        Form {
+            Section(header: Text("Appearance")) {
+                Picker("Appearance", selection: $settings.appearance) {
+                    ForEach(AppSettings.Appearance.allCases) { a in Text(a.label).tag(a) }
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+
+            Section(header: Text("Sharing"),
+                    footer: Text(sharing.isSharing ? "Port and quality changes apply the next time you start sharing." : "Sharing stops by itself when no one has used it for this long.")) {
+                HStack {
+                    Text("Port")
+                    Spacer()
+                    TextField("8080", text: $portText)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 90)
+                        .onSubmit(commitPort)
+                }
+                Picker("Stop when idle", selection: $settings.idleTimeoutMinutes) {
+                    ForEach(AppSettings.idleChoices, id: \.self) { m in
+                        Text(m == 0 ? "Never" : "After \(m) min").tag(m)
+                    }
+                }
+            }
+
+            Section(header: Text("Photos and videos"),
+                    footer: Text("Chrome, Firefox and Windows can't show HEIC photos or HEVC videos. Gallerybeam converts them for those browsers only; Safari gets the originals.")) {
+                Picker("Thumbnail quality", selection: $settings.thumbnailQuality) {
+                    ForEach(AppSettings.ThumbnailQuality.allCases) { q in Text(q.label).tag(q) }
+                }
+                Toggle("Convert for other browsers", isOn: $settings.autoConvert)
+                Toggle("Include Hidden album", isOn: $settings.includeHidden)
+            }
+
+            Section {
+                NavigationLink(destination: AboutView()) {
+                    Label("About Gallerybeam", systemImage: "info.circle")
+                }
+                HStack {
+                    Text("Version")
+                    Spacer()
+                    Text(version).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle("Settings")
+        .onAppear { portText = String(settings.port) }
+        .onDisappear(perform: commitPort)
+    }
+
+    private func commitPort() {
+        if let p = Int(portText), (1024...65535).contains(p) {
+            settings.port = p
+        } else {
+            portText = String(settings.port)
+        }
+    }
+}

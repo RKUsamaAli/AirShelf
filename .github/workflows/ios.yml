@@ -1,0 +1,131 @@
+# Builds the iOS app and runs the tests on a macOS runner, so compile errors
+# show up without a Mac. No signing: it builds for the iOS Simulator.
+name: iOS build
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["ios/**", "web/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "web/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.4.app || true
+          xcodebuild -version
+
+      - name: Test GallerybeamKit (server core)
+        working-directory: ios/GallerybeamKit
+        run: swift test 2>&1 | tail -40
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      - name: Build app for iOS Simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Gallerybeam.xcodeproj \
+            -scheme Gallerybeam \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" | sort -u | head -150
+
+      - name: Build unsigned .ipa for sideloading
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Gallerybeam.xcodeproj \
+            -scheme Gallerybeam \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            2>&1 | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | sort -u
+          mkdir -p Payload
+          cp -R build-device/Build/Products/Release-iphoneos/Gallerybeam.app Payload/
+          zip -qry Gallerybeam-unsigned.ipa Payload
+          ls -la Gallerybeam-unsigned.ipa
+
+      - name: Upload unsigned .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gallerybeam-unsigned-ipa
+          path: ios/Gallerybeam-unsigned.ipa
+          retention-days: 30
+
+      - name: Check the web client is bundled
+        run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name Gallerybeam.app -path "*Debug-iphonesimulator*" | head -1)
+          test -f "$APP/WebClient/index.html" && ls "$APP/WebClient/assets"
+
+      - name: Screenshots in the iOS Simulator
+        timeout-minutes: 15
+        run: |
+          set -x
+          # macOS has no `timeout`; this kills a hung simctl call after N seconds.
+          t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name Gallerybeam.app -path "*Debug-iphonesimulator*" | head -1)
+          pick() { xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          want=sys.argv[1]
+          for rt,devs in json.load(sys.stdin)['devices'].items():
+              if 'iOS' not in rt: continue
+              for d in devs:
+                  if d['name'].startswith(want): print(d['udid']); sys.exit()
+          " "$1"; }
+          mkdir -p screenshots
+          shoot() { # device-label udid
+            t 240 xcrun simctl boot "$2" || true
+            t 300 xcrun simctl bootstatus "$2" || true
+            t 30 xcrun simctl status_bar "$2" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+            t 120 xcrun simctl install "$2" "$APP"
+            t 30 xcrun simctl privacy "$2" grant photos com.rkusamaali.gallerybeam || true
+            for look in light dark; do
+              t 30 xcrun simctl ui "$2" appearance "$look" || true
+              for screen in $3; do
+                t 60 xcrun simctl launch --terminate-running-process "$2" com.rkusamaali.gallerybeam -demoScreen "$screen" -appearance "$look" || true
+                sleep 4
+                t 30 xcrun simctl io "$2" screenshot "screenshots/$1-$screen-$look.png" || true
+              done
+            done
+            t 60 xcrun simctl shutdown "$2" || true
+          }
+          PHONE=$(pick "iPhone 16 Pro"); [ -n "$PHONE" ] || PHONE=$(pick "iPhone")
+          shoot iphone "$PHONE" "onboarding home sharing devices settings about"
+          PAD=$(pick "iPad Pro 11"); [ -n "$PAD" ] || PAD=$(pick "iPad")
+          [ -n "$PAD" ] && shoot ipad "$PAD" "sharing" || true
+          ls -la screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: screenshots
+          retention-days: 14
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ios/build.log

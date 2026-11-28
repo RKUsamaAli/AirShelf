@@ -1,0 +1,12 @@
+.fixtures/
+web/node_modules/
+web/dist/
+ios/GallerybeamKit/.build/
+ios/GallerybeamKit/.swiftpm/
+ios/*.xcodeproj/
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+web/test-results/
+ios/Gallerybeam/Info.plist
