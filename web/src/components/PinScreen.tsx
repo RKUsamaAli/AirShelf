@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { api, ApiError } from '../api'
+import { Icon } from './Icon'
+
+/** 4-digit PIN entry with a big keypad, usable by touch, keyboard or TV remote. */
+export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
+  const [pin, setPin] = useState('')
+  const [message, setMessage] = useState<string | null>(null)
+  const [lockedFor, setLockedFor] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    input.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    if (lockedFor <= 0) return
+    const t = setTimeout(() => setLockedFor((s) => s - 1), 1000)
+    return () => clearTimeout(t)
+  }, [lockedFor])
+
+  const submit = async (value: string) => {
+    if (value.length !== 4 || busy || lockedFor > 0) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      await api.auth({ pin: value })
+      onSuccess()
+    } catch (e) {
+      setPin('')
+      if (e instanceof ApiError && e.code === 'locked') {
+        setLockedFor(Number(e.body.retryAfter ?? 60))
+        setMessage('Too many wrong PINs.')
+      } else if (e instanceof ApiError && e.code === 'bad_credentials') {
+        const left = Number(e.body.attemptsLeft ?? 0)
+        setMessage(`Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.`)
+      } else if (e instanceof ApiError && e.code === 'blocked') {
+        setMessage('The phone has disconnected this device.')
+      } else {
+        setMessage("Can't reach the phone. Check you're on its Wi-Fi.")
+      }
+      input.current?.focus()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const type = (d: string) => {
+    if (lockedFor > 0) return
+    const next = (pin + d).slice(0, 4)
+    setPin(next)
+    if (next.length === 4) submit(next)
+  }
+
+  return (
+    <main class="pin">
+      <div class="pin-card">
+        <span class="pin-icon">
+          <Icon name="lock" size={32} />
+        </span>
+        <h1>Enter the PIN</h1>
+        <p class="muted">It's shown in AirShelf on the phone, under the QR code.</p>
+        <input
+          ref={input}
+          class="pin-input"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="[0-9]*"
+          maxLength={4}
+          value={pin}
+          aria-label="PIN"
+          disabled={lockedFor > 0}
+          onInput={(e) => {
+            const v = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 4)
+            setPin(v)
+            if (v.length === 4) submit(v)
+          }}
+        />
+        <div class="pin-dots" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <span class={i < pin.length ? 'on' : ''} />
+          ))}
+        </div>
+        <p class="pin-msg" role="status">
+          {lockedFor > 0 ? `${message ?? ''} Try again in ${lockedFor} s.` : message}
+        </p>
+        <div class="keypad">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+            <button key={d} onClick={() => type(d)} disabled={lockedFor > 0}>
+              {d}
+            </button>
+          ))}
+          <button onClick={() => setPin(pin.slice(0, -1))} aria-label="Delete">
+            ⌫
+          </button>
+          <button onClick={() => type('0')} disabled={lockedFor > 0}>
+            0
+          </button>
+          <button onClick={() => submit(pin)} disabled={pin.length !== 4 || lockedFor > 0} aria-label="Unlock">
+            OK
+          </button>
+        </div>
+      </div>
+    </main>
+  )
+}
