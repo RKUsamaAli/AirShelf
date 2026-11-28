@@ -141,7 +141,8 @@ test('image viewer: full size, next/previous, swipe, Back closes it', async () =
   await page.waitForSelector('.zoom img.is-loaded')
   assert.equal(await page.$('.zoom img.zoom-placeholder'), null, 'placeholder is removed once loaded')
   const src = await page.getAttribute('.zoom img.is-loaded', 'src')
-  assert.match(src, /^\/image\/[A-Za-z0-9_-]+\?v=\d+$/)
+  // The viewer shows a screen-sized version, not the original.
+  assert.match(src, /^\/image\/[A-Za-z0-9_-]+\?v=\d+&max=(1280|2048|2560)$/)
   // The image fits the stage (no overflow).
   const fits = await page.evaluate(() => {
     const s = document.querySelector('.viewer-stage').getBoundingClientRect()
@@ -423,4 +424,56 @@ test('TV remote: arrow keys reach every control, OK opens, Back closes', async (
   await page.waitForSelector('.viewer', { state: 'detached' })
   assert.deepEqual(page.errors, [])
   await page.context().close()
+})
+
+test('viewer: screen-sized photo first, original only after zooming in', async () => {
+  const page = await newPage(browser)
+  const requests = []
+  page.on('request', (r) => r.url().includes('/image/') && requests.push(new URL(r.url()).search))
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  await page.click('.tile[data-index="1"]')
+  await page.waitForSelector('.zoom img.is-loaded')
+  await sleep(500)
+  assert.ok(requests.length >= 1 && requests.every((q) => q.includes('max=')), `only sized requests: ${requests}`)
+  // Zoom in with the wheel: the original is fetched and swapped in.
+  const box = await page.locator('.zoom').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -200)
+  await page.waitForFunction(() => !document.querySelector('.zoom img.is-loaded').src.includes('max='), null, { timeout: 10000 })
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('a busy device: fast scrolling cancels stale thumbnails, the opened photo is quick', async () => {
+  // Every thumbnail takes 400 ms, like a phone working through a backlog.
+  const s = await startServer(['--synthetic', '50000', '--thumb-delay', '400'])
+  try {
+    const page = await newPage(browser)
+    let aborted = 0
+    page.on('requestfailed', (r) => r.url().includes('/thumb/') && aborted++)
+    await page.goto(`${s.base}/?t=${TOKEN}`)
+    await page.waitForSelector('.tile')
+    // Fling through the grid.
+    for (let y = 0; y < 60; y++) {
+      await page.evaluate((y) => window.scrollTo(0, y * 2500), y)
+      await sleep(40)
+    }
+    await sleep(300)
+    assert.ok(aborted > 20, `stale thumbnail requests were cancelled (${aborted})`)
+    // Open whatever is on screen: it must not wait behind the backlog.
+    const index = await page.evaluate(() => {
+      const t = [...document.querySelectorAll('.tile:not(.is-pending)')].find((t) => t.getBoundingClientRect().top > 100)
+      return t?.dataset.index
+    })
+    const t0 = Date.now()
+    await page.click(`.tile[data-index="${index}"]`)
+    await page.waitForSelector('.zoom img.is-loaded', { timeout: 15000 })
+    const ms = Date.now() - t0
+    assert.ok(ms < 4000, `opened photo took ${ms} ms`)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  } finally {
+    s.stop()
+  }
 })

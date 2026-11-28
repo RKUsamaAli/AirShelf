@@ -72,12 +72,12 @@ export function Viewer({ source, index, onIndex, onClose }: Props) {
   const preloadNeighbours = () => {
     for (const i of [index + 1, index - 1]) {
       const n = source.get(i)
-      if (n?.type === 'image') new Image().src = urls.image(n)
+      if (n?.type === 'image') new Image().src = urls.display(n)
     }
   }
 
   useEffect(() => {
-    setPlayableUrl(item?.type === 'image' ? urls.image(item) : null)
+    setPlayableUrl(item?.type === 'image' ? urls.display(item) : null)
   }, [item?.id])
 
   return (
@@ -106,7 +106,8 @@ export function Viewer({ source, index, onIndex, onClose }: Props) {
           <div class="spinner" />
         ) : item.type === 'image' ? (
           <ZoomImage
-            src={urls.image(item)}
+            src={urls.display(item)}
+            fullSrc={urls.image(item)}
             placeholder={urls.thumb(item.id, item.version, 300)}
             alt={item.name ?? ''}
             onLoaded={preloadNeighbours}

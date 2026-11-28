@@ -119,7 +119,14 @@ struct AssetGrid: View {
                         }
                         .padding(.bottom, 12)
                     } else {
-                        ProgressView().padding(40)
+                        // Shapes of the grid while the library list loads.
+                        LazyVGrid(columns: columns, spacing: 2) {
+                            ForEach(0..<18, id: \.self) { _ in
+                                SkeletonBlock().aspectRatio(1, contentMode: .fit)
+                            }
+                        }
+                        .padding(.top, 22)
+                        .accessibilityLabel("Loading your library")
                     }
                 }
             }
@@ -203,9 +210,10 @@ struct AssetThumbnail: View {
 
     var body: some View {
         ZStack {
-            Color(.secondarySystemBackground)
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                SkeletonBlock()
             }
         }
         .onAppear(perform: load)

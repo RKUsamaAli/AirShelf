@@ -36,7 +36,9 @@ struct HomeView: View {
                                     Text("Add your Wi-Fi name and password for a “Join Wi-Fi” QR code.")
                                         .font(.footnote).foregroundStyle(.secondary)
                                 }
+                                Spacer(minLength: 0)
                             }
+                            .contentShape(Rectangle())
                         }
                     }
                 }
@@ -126,6 +128,8 @@ struct HomeView: View {
                 }
             } label: {
                 Label("New connection", systemImage: "plus.circle.fill")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
         }
     }
@@ -157,8 +161,13 @@ struct HomeView: View {
                 Button {
                     Task { await sharing.start() }
                 } label: {
-                    Text(sharing.state == .starting ? "Starting…" : "Start Sharing")
-                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                    HStack(spacing: 10) {
+                        if sharing.state == .starting {
+                            ProgressView().tint(.white)
+                        }
+                        Text(sharing.state == .starting ? "Starting…" : "Start Sharing")
+                    }
+                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

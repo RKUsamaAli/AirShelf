@@ -81,7 +81,8 @@ export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
             <span class={i < pin.length ? 'on' : ''} />
           ))}
         </div>
-        <p class="pin-msg" role="status">
+        <p class={`pin-msg ${busy ? 'is-busy' : ''}`} role="status">
+          {busy && 'Checking…'}
           {lockedFor > 0 ? `${message ?? ''} Try again in ${lockedFor} s.` : message}
         </p>
         <div class="keypad">
@@ -98,8 +99,8 @@ export function PinScreen({ onSuccess }: { onSuccess: () => void }) {
           <button onClick={() => type('0')} disabled={lockedFor > 0}>
             0
           </button>
-          <button class="key-ok" onClick={() => submit(pin)} disabled={pin.length !== 4 || lockedFor > 0} aria-label="Unlock">
-            Open
+          <button class="key-ok" onClick={() => submit(pin)} disabled={pin.length !== 4 || lockedFor > 0 || busy} aria-label="Unlock">
+            {busy ? <span class="spinner small on-accent" aria-label="Checking" /> : 'Open'}
           </button>
         </div>
         <p class="pin-foot">Scanning the QR code signs you in without a PIN.</p>

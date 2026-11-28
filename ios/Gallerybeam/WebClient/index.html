@@ -4,18 +4,75 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0f1115" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="referrer" content="no-referrer" />
     <title>Gallerybeam</title>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <script type="module" crossorigin src="/assets/index-MiU8V2km.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BnlW956X.css">
+    <script>
+      // Apply the saved appearance before anything paints, so the splash is
+      // already in the right theme.
+      try {
+        var t = localStorage.getItem('gallerybeam.theme')
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
+      } catch (e) {}
+    </script>
+    <style>
+      /* The splash is inlined so it shows instantly, even while the app code
+         is still downloading over a slow hotspot. The app shows the same
+         splash while it signs in, so the hand-over doesn't flash. */
+      html, body { margin: 0; background: #fff; }
+      .splash {
+        position: fixed; inset: 0; z-index: 1000;
+        display: grid; place-items: center; align-content: center; gap: 18px;
+        background: #fff; color: #1a1a1e;
+        font: 600 22px/1.2 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        letter-spacing: -0.02em;
+        animation: splash-in 0.25s ease-out both;
+      }
+      .splash svg { width: 64px; height: 64px; display: block; }
+      .splash .splash-beam { color: #5b3fd9; }
+      .splash-line { width: 120px; height: 3px; border-radius: 2px; background: rgba(91, 63, 217, 0.15); overflow: hidden; }
+      .splash-line::after {
+        content: ''; display: block; width: 40%; height: 100%; border-radius: 2px; background: #5b3fd9;
+        animation: splash-line 1.1s ease-in-out infinite;
+      }
+      .splash-out { animation: splash-out 0.2s ease-in forwards; }
+      @keyframes splash-line { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+      @keyframes splash-in { from { opacity: 0; } }
+      @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+      :root[data-theme='dark'] body, :root[data-theme='dark'] .splash { background: #121214; color: #ececf0; }
+      :root[data-theme='dark'] .splash .splash-beam { color: #9a88ff; }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) body, :root:not([data-theme='light']) .splash { background: #121214; color: #ececf0; }
+        :root:not([data-theme='light']) .splash .splash-beam { color: #9a88ff; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .splash, .splash-line::after { animation: none; }
+      }
+    </style>
+    <script type="module" crossorigin src="/assets/index-_Fp5vPVL.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-ByEgLbvC.css">
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="splash" role="status" aria-label="Loading Gallerybeam">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="#5B3FD9" />
+          <rect x="11" y="26" width="13" height="13" rx="3" fill="#fff" />
+          <rect x="11" y="42" width="13" height="13" rx="3" fill="#fff" />
+          <rect x="27" y="42" width="13" height="13" rx="3" fill="#fff" />
+          <rect x="27" y="26" width="13" height="13" rx="3" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2" stroke-dasharray="3 3" />
+          <path d="M33 26 L38 21" stroke="#5EF0C8" stroke-width="3" stroke-linecap="round" />
+          <path d="M38.5 31.5 L43 27" stroke="#5EF0C8" stroke-opacity=".6" stroke-width="3" stroke-linecap="round" />
+          <rect x="40" y="9" width="15" height="15" rx="3.5" fill="#5EF0C8" />
+        </svg>
+        <div>Gallery<span class="splash-beam">beam</span></div>
+        <div class="splash-line"></div>
+      </div>
+    </div>
     <noscript>Gallerybeam needs JavaScript to show the gallery.</noscript>
   </body>
 </html>

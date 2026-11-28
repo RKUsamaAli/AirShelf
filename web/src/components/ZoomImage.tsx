@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 
 interface Props {
   src: string
+  /** The original, loaded only when zoomed in far enough to need it. */
+  fullSrc?: string
   /** A small version already in the browser cache (the grid thumbnail), shown at once. */
   placeholder?: string
   alt: string
@@ -22,12 +24,13 @@ interface View {
 const MAX_SCALE = 6
 
 /** Full-size image with pinch zoom, wheel zoom, double-tap zoom, drag to pan and swipe to navigate. */
-export function ZoomImage({ src, placeholder, alt, onLoaded, onSwipe, onDismiss }: Props) {
+export function ZoomImage({ src, fullSrc, placeholder, alt, onLoaded, onSwipe, onDismiss }: Props) {
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 })
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [slow, setSlow] = useState(false)
+  const [hiRes, setHiRes] = useState<string | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef<{ startDist: number; startScale: number; startX: number; startY: number; originX: number; originY: number; moved: boolean; t: number } | null>(null)
   const lastTap = useRef(0)
@@ -40,7 +43,17 @@ export function ZoomImage({ src, placeholder, alt, onLoaded, onSwipe, onDismiss 
     setLoaded(false)
     setFailed(false)
     setAttempt(0)
+    setHiRes(null)
   }, [src])
+
+  // Zoomed in past 1.6×: fetch the original in the background and swap it
+  // in once it has arrived, so the photo sharpens without flickering.
+  useEffect(() => {
+    if (!fullSrc || hiRes || view.scale < 1.6) return
+    const img = new Image()
+    img.onload = () => setHiRes(fullSrc)
+    img.src = fullSrc
+  }, [fullSrc, hiRes, view.scale >= 1.6])
 
   // After a few seconds, explain the wait (usually a cloud download on the sharing device).
   useEffect(() => {
@@ -167,7 +180,9 @@ export function ZoomImage({ src, placeholder, alt, onLoaded, onSwipe, onDismiss 
       )}
       <img
         key={attempt}
-        src={attempt ? `${src}&retry=${attempt}` : src}
+        src={hiRes ?? (attempt ? `${src}&retry=${attempt}` : src)}
+        // The photo being viewed goes ahead of any thumbnails still loading.
+        {...{ fetchpriority: 'high' }}
         alt={alt}
         draggable={false}
         class={loaded ? 'is-loaded' : ''}

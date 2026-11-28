@@ -15,6 +15,7 @@ import { PinScreen } from './components/PinScreen'
 import { Shell, PageHeader, ThemeSwitch, OfflineBar } from './components/Shell'
 import { Mark } from './components/Icon'
 import { SelectionBar } from './components/SelectionBar'
+import { Splash, TextSkeleton } from './components/Skeleton'
 import './styles.css'
 
 type Auth = 'checking' | 'ok' | 'pin' | 'blocked' | 'off' | 'unreachable'
@@ -56,7 +57,7 @@ function App() {
     if (online && auth === 'unreachable') loadInfo()
   }, [online, auth])
 
-  if (auth === 'checking') return <div class="center-screen"><div class="spinner" /></div>
+  if (auth === 'checking') return <Splash />
   if (auth === 'pin') return <PinScreen onSuccess={loadInfo} />
   if (auth === 'blocked' || auth === 'off') {
     return (
@@ -185,7 +186,7 @@ function MediaPage({ title, noun, total, crumbs, source, route, view, empty }: M
       <PageHeader
         title={title}
         crumbs={crumbs}
-        meta={n !== undefined && n !== null ? `${count(n)} ${n === 1 ? noun[0] : noun[1]}` : ' '}
+        meta={n !== undefined && n !== null ? `${count(n)} ${n === 1 ? noun[0] : noun[1]}` : <TextSkeleton />}
         aside={
           <>
             {top && !selecting && <span class="date-chip">{month(top.createdAt)}</span>}

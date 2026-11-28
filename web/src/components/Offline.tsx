@@ -3,6 +3,7 @@ import { listSaved, onOfflineChange, removeSaved, SavedItem, savedBlob, storageE
 import { bytes, count, date } from '../format'
 import { Icon } from './Icon'
 import { PageHeader } from './Shell'
+import { ListSkeleton } from './Skeleton'
 import { isBackKey } from '../remote'
 
 /** Files saved in this browser. Works with the sharing device disconnected. */
@@ -40,9 +41,7 @@ export function Offline() {
           <p class="muted">{error}</p>
         </div>
       ) : !items ? (
-        <div class="state">
-          <div class="spinner" />
-        </div>
+        <ListSkeleton />
       ) : items.length === 0 ? (
         <div class="state empty">
           <span class="empty-icon">

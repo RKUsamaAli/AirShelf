@@ -190,6 +190,11 @@ private struct ThumbnailStrip: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
+                if assets.isEmpty {
+                    ForEach(0..<min(assetIDs.count, 6), id: \.self) { _ in
+                        SkeletonBlock(cornerRadius: 6).frame(width: 64, height: 64)
+                    }
+                }
                 ForEach(assets, id: \.localIdentifier) { a in
                     AssetThumbnail(asset: a, side: 64)
                         .frame(width: 64, height: 64)

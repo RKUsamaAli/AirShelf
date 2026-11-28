@@ -12,6 +12,7 @@ import GallerybeamServer
 //   --media DIR        serve this folder (sub-folders become albums)
 //   --synthetic N      serve N generated items instead
 //   --video FILE       sample video for --synthetic
+//   --thumb-delay MS   make each synthetic thumbnail take MS ms (a busy device)
 //   --web DIR          the built web client (web/dist)
 //   --host IP          address to bind (default 0.0.0.0)
 //   --port N           port (default 8080)
@@ -41,7 +42,9 @@ let cache = DiskCache(directory: FileManager.default.temporaryDirectory.appendin
 
 let library: MediaLibrary
 if let n = arg("--synthetic").flatMap(Int.init) {
-    library = SyntheticLibrary(count: n, sampleVideo: arg("--video").map { URL(fileURLWithPath: $0) })
+    let synthetic = SyntheticLibrary(count: n, sampleVideo: arg("--video").map { URL(fileURLWithPath: $0) })
+    synthetic.thumbDelayMs = Int(arg("--thumb-delay") ?? "0") ?? 0
+    library = synthetic
 } else if let dir = arg("--media") {
     var isDir: ObjCBool = false
     guard FileManager.default.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue else { fail("No such folder: \(dir)") }

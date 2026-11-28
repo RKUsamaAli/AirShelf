@@ -359,7 +359,14 @@ h2 {
   color: var(--muted);
   font-size: 12.5px;
 }
-.offline-bar .spinner.small {
+.offline-bar .pin-msg.is-busy {
+  color: var(--muted);
+}
+.spinner.small.on-accent {
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+}
+.spinner.small {
   border-color: var(--warn-line);
   border-top-color: var(--warn);
 }
@@ -1400,8 +1407,12 @@ html.is-offline .page-head {
   .page-head h1 {
     font-size: 22px;
   }
-  .grid {
+  .grid,
+  .grid-loading {
     margin: 0 2px;
+  }
+  .skeleton-grid {
+    grid-template-columns: repeat(3, 1fr);
   }
   .tile {
     border-radius: 0;
@@ -1453,6 +1464,72 @@ html.is-offline .page-head {
   }
 }
 
+/* ---------- Skeletons (shapes of the content that's loading) ---------- */
+
+.skeleton,
+.tile.is-pending,
+.lazy:not(.is-loaded):not(.is-failed) {
+  background: linear-gradient(
+      100deg,
+      transparent 20%,
+      color-mix(in srgb, var(--bg) 55%, transparent) 50%,
+      transparent 80%
+    )
+    var(--tile);
+  background-size: 220% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.skeleton {
+  display: block;
+  border-radius: 6px;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+.grid-loading {
+  margin: 0 28px;
+}
+.skeleton-grid {
+  display: grid;
+  /* Same column count as the real grid (about one per 170 px). */
+  grid-template-columns: repeat(auto-fill, minmax(167px, 1fr));
+  gap: 3px;
+}
+.skeleton-grid .skeleton {
+  aspect-ratio: 1;
+  border-radius: 3px;
+}
+.folder-skeleton {
+  display: grid;
+  gap: 8px;
+}
+.skeleton-cover {
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  margin-top: 8px;
+}
+.skeleton-line {
+  height: 12px;
+}
+.skeleton-line.short {
+  height: 10px;
+}
+.skeleton-thumb {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+.skeleton-text {
+  display: inline-block;
+  height: 12px;
+  vertical-align: middle;
+}
+
 /* ---------- TV mode (TV browsers, remote control) ---------- */
 
 html.tv {
@@ -1482,6 +1559,11 @@ html.tv .nav-btn {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .tile.is-pending,
+  .lazy:not(.is-loaded) {
+    animation: none;
+  }
   * {
     animation: none !important;
     transition: none !important;
