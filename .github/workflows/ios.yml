@@ -53,6 +53,48 @@ jobs:
           APP=$(find ~/Library/Developer/Xcode/DerivedData -name AirShelf.app -path "*Debug-iphonesimulator*" | head -1)
           test -f "$APP/WebClient/index.html" && ls "$APP/WebClient/assets"
 
+      - name: Screenshots in the iOS Simulator
+        run: |
+          set -x
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -name AirShelf.app -path "*Debug-iphonesimulator*" | head -1)
+          pick() { xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          want=sys.argv[1]
+          for rt,devs in json.load(sys.stdin)['devices'].items():
+              if 'iOS' not in rt: continue
+              for d in devs:
+                  if d['name'].startswith(want): print(d['udid']); sys.exit()
+          " "$1"; }
+          mkdir -p screenshots
+          shoot() { # device-label udid
+            xcrun simctl boot "$2" || true
+            xcrun simctl bootstatus "$2" -b
+            xcrun simctl status_bar "$2" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+            xcrun simctl install "$2" "$APP"
+            xcrun simctl privacy "$2" grant photos com.rkusamaali.airshelf || true
+            for look in light dark; do
+              xcrun simctl ui "$2" appearance "$look" || true
+              for screen in $3; do
+                xcrun simctl launch --terminate-running-process "$2" com.rkusamaali.airshelf -demoScreen "$screen" -appearance "$look"
+                sleep 4
+                xcrun simctl io "$2" screenshot "screenshots/$1-$screen-$look.png"
+              done
+            done
+            xcrun simctl shutdown "$2" || true
+          }
+          PHONE=$(pick "iPhone 16 Pro"); [ -n "$PHONE" ] || PHONE=$(pick "iPhone")
+          shoot iphone "$PHONE" "onboarding home sharing devices settings about"
+          PAD=$(pick "iPad Pro 11"); [ -n "$PAD" ] || PAD=$(pick "iPad")
+          [ -n "$PAD" ] && shoot ipad "$PAD" "sharing" || true
+          ls -la screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: screenshots
+          retention-days: 14
+
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4

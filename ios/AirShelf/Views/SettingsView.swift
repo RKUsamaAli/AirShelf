@@ -5,22 +5,32 @@ struct SettingsView: View {
     @EnvironmentObject private var sharing: SharingController
     @State private var portText = ""
 
+    private var version: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "\(v) (\(b))"
+    }
+
     var body: some View {
         Form {
-            if sharing.isSharing {
-                Section {
-                    Label("Changes apply the next time you start sharing.", systemImage: "info.circle")
-                        .font(.footnote)
+            Section(header: Text("Appearance")) {
+                Picker("Appearance", selection: $settings.appearance) {
+                    ForEach(AppSettings.Appearance.allCases) { a in Text(a.label).tag(a) }
                 }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
 
-            Section(header: Text("Sharing"), footer: Text("Sharing stops by itself when no one has used it for this long.")) {
+            Section(header: Text("Sharing"),
+                    footer: Text(sharing.isSharing ? "Port and quality changes apply the next time you start sharing." : "Sharing stops by itself when no one has used it for this long.")) {
                 HStack {
                     Text("Port")
                     Spacer()
                     TextField("8080", text: $portText)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
+                        .foregroundStyle(.secondary)
                         .frame(width: 90)
                         .onSubmit(commitPort)
                 }
@@ -31,16 +41,24 @@ struct SettingsView: View {
                 }
             }
 
-            Section(header: Text("Library")) {
-                Toggle("Include hidden album", isOn: $settings.includeHidden)
-            }
-
-            Section(header: Text("Quality"),
-                    footer: Text("Converts HEIC photos to JPEG and HEVC videos to H.264 for browsers that can't show them (Chrome, Firefox, Windows). Safari gets the originals.")) {
-                Picker("Thumbnails", selection: $settings.thumbnailQuality) {
+            Section(header: Text("Photos and videos"),
+                    footer: Text("Chrome, Firefox and Windows can't show HEIC photos or HEVC videos. AirShelf converts them for those browsers only; Safari gets the originals.")) {
+                Picker("Thumbnail quality", selection: $settings.thumbnailQuality) {
                     ForEach(AppSettings.ThumbnailQuality.allCases) { q in Text(q.label).tag(q) }
                 }
-                Toggle("Convert formats automatically", isOn: $settings.autoConvert)
+                Toggle("Convert for other browsers", isOn: $settings.autoConvert)
+                Toggle("Include Hidden album", isOn: $settings.includeHidden)
+            }
+
+            Section {
+                NavigationLink(destination: AboutView()) {
+                    Label("About AirShelf", systemImage: "info.circle")
+                }
+                HStack {
+                    Text("Version")
+                    Spacer()
+                    Text(version).foregroundStyle(.secondary)
+                }
             }
         }
         .navigationTitle("Settings")

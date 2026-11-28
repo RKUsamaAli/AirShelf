@@ -9,6 +9,16 @@ public struct ConnectedDevice: Sendable, Equatable, Identifiable {
     public var lastSeen: Date
     public var bytesSent: Int64
     public var requests: Int
+
+    public init(id: String, name: String, ip: String?, connectedAt: Date, lastSeen: Date, bytesSent: Int64, requests: Int) {
+        self.id = id
+        self.name = name
+        self.ip = ip
+        self.connectedAt = connectedAt
+        self.lastSeen = lastSeen
+        self.bytesSent = bytesSent
+        self.requests = requests
+    }
 }
 
 public enum AuthResult: Equatable, Sendable {

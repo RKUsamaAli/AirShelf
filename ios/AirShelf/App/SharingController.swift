@@ -23,6 +23,7 @@ final class SharingController: ObservableObject {
     @Published private(set) var photoAccess: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     /// Set when sharing stopped by itself (idle timeout), shown once on Home.
     @Published var notice: String?
+    @Published private(set) var startedAt: Date?
 
     let settings: AppSettings
     private var server: AirShelfHTTPServer?
@@ -100,6 +101,7 @@ final class SharingController: ObservableObject {
         self.thumbCache = thumbs
         self.tempCache = temp
         pin = service.auth.pin
+        startedAt = Date()
         state = .sharing
         UIApplication.shared.isIdleTimerDisabled = true
         refreshNetwork()
@@ -122,6 +124,7 @@ final class SharingController: ObservableObject {
         link = nil
         pin = nil
         devices = []
+        startedAt = nil
         state = .idle
         notice = reason
         UIApplication.shared.isIdleTimerDisabled = false
@@ -156,6 +159,28 @@ final class SharingController: ObservableObject {
             await stop(reason: "Sharing stopped while AirShelf was in the background. Tap Start to share again.")
         }
     }
+
+    #if DEBUG
+    /// Fills in a realistic sharing state for screenshots (`-demoScreen`). Debug builds only.
+    func loadDemo(sharing: Bool) {
+        photoAccess = .authorized
+        guard sharing else { return }
+        state = .sharing
+        startedAt = Date().addingTimeInterval(-18 * 60)
+        network = LocalAddress(interface: "bridge100", ip: "172.20.10.1", kind: .hotspot, netmask: "255.255.255.240")
+        link = "http://172.20.10.1:8080/?t=6f1c2a9e44d07b3185c2e90af3d5b7c1"
+        pin = "4821"
+        let now = Date()
+        devices = [
+            ConnectedDevice(id: "a", name: "Mac · Safari", ip: "172.20.10.2", connectedAt: now.addingTimeInterval(-900),
+                            lastSeen: now, bytesSent: 412_000_000, requests: 318),
+            ConnectedDevice(id: "b", name: "TV · Chrome", ip: "172.20.10.3", connectedAt: now.addingTimeInterval(-600),
+                            lastSeen: now.addingTimeInterval(-40), bytesSent: 1_870_000_000, requests: 96),
+            ConnectedDevice(id: "c", name: "Android phone · Chrome", ip: "172.20.10.4", connectedAt: now.addingTimeInterval(-120),
+                            lastSeen: now.addingTimeInterval(-5), bytesSent: 23_500_000, requests: 140),
+        ]
+    }
+    #endif
 
     // MARK: Periodic work
 

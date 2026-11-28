@@ -5,243 +5,349 @@ import AirShelfCore
 struct HomeView: View {
     @EnvironmentObject private var sharing: SharingController
     @EnvironmentObject private var settings: AppSettings
-    @State private var copied = false
 
     var body: some View {
         NavigationView {
-            ScrollView {
-                VStack(spacing: 20) {
-                    if let notice = sharing.notice {
-                        NoticeCard(text: notice, systemImage: "moon.zzz") { sharing.notice = nil }
-                    }
-                    if sharing.photoAccess == .limited {
-                        NoticeCard(text: "Limited photo access: browsers only see the photos you picked. You can change this in Settings › AirShelf › Photos.",
-                                   systemImage: "photo.on.rectangle.angled", action: openSettings)
-                    }
-                    if sharing.photoAccess == .denied || sharing.photoAccess == .restricted {
-                        NoticeCard(text: "AirShelf can't read your photos. Allow access in Settings › AirShelf › Photos.",
-                                   systemImage: "exclamationmark.triangle", action: openSettings)
-                    }
-
-                    switch sharing.state {
-                    case .sharing:
-                        sharingCard
-                    case .starting:
-                        ProgressView("Starting…").padding(40)
-                    case .idle, .failed:
-                        idleCard
-                    }
+            Group {
+                if sharing.isSharing {
+                    SharingList()
+                } else {
+                    IdleList()
                 }
-                .padding(20)
-                .frame(maxWidth: 600)
-                .frame(maxWidth: .infinity)
             }
             .navigationTitle("AirShelf")
             .toolbar {
-                ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    NavigationLink(destination: AboutView()) { Image(systemName: "info.circle") }
-                        .accessibilityLabel("About")
-                    NavigationLink(destination: SettingsView()) { Image(systemName: "gearshape") }
-                        .accessibilityLabel("Settings")
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    NavigationLink(destination: SettingsView()) {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Settings")
                 }
             }
         }
         .navigationViewStyle(.stack)
     }
+}
 
-    // MARK: Not sharing
+// MARK: - Not sharing
 
-    private var idleCard: some View {
-        VStack(spacing: 18) {
+private struct IdleList: View {
+    @EnvironmentObject private var sharing: SharingController
+
+    var body: some View {
+        List {
+            Section {
+                StatusHeader(
+                    symbol: "photo.on.rectangle",
+                    title: "Not sharing",
+                    detail: "Your photos stay private until you start sharing.",
+                    tint: .secondary)
+            }
+
+            if let notice = sharing.notice {
+                Section {
+                    Label(notice, systemImage: "moon.zzz")
+                        .font(.subheadline)
+                }
+            }
+            AccessNotice()
+
             if case .failed(let message) = sharing.state {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            HotspotHelp()
-            Button {
-                Task { await sharing.start() }
-            } label: {
-                Label("Start Sharing", systemImage: "play.fill")
-                    .font(.title3.bold())
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-        }
-    }
-
-    // MARK: Sharing
-
-    private var sharingCard: some View {
-        VStack(spacing: 18) {
-            NetworkStatus(address: sharing.network)
-
-            if let link = sharing.link {
-                QRCodeView(text: link)
-                    .frame(width: 230, height: 230)
-                    .padding(14)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .accessibilityLabel("QR code for the sharing link")
-
-                VStack(spacing: 6) {
-                    Text("Or open this link")
+                Section {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text(displayLink(link))
-                        .font(.system(.body, design: .monospaced))
-                        .multilineTextAlignment(.center)
-                        .textSelection(.enabled)
-                    Button {
-                        UIPasteboard.general.string = link
-                        copied = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
-                    } label: {
-                        Label(copied ? "Copied" : "Copy full link", systemImage: copied ? "checkmark" : "doc.on.doc")
-                    }
-                    .font(.subheadline)
+                        .foregroundStyle(.red)
                 }
             }
 
-            if let pin = sharing.pin {
-                VStack(spacing: 4) {
-                    Text("PIN")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text(pin.map(String.init).joined(separator: " "))
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                        .accessibilityLabel("PIN \(pin.map(String.init).joined(separator: " "))")
-                    Text("Needed when someone types the link without the code at the end.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+            Section(header: Text("How it works"),
+                    footer: Text("On the same Wi-Fi network already? That works too, no hotspot needed.")) {
+                StepRow(number: 1, title: "Turn on Personal Hotspot",
+                        detail: "Settings › Personal Hotspot › Allow Others to Join.")
+                StepRow(number: 2, title: "Join it from the other device",
+                        detail: "A laptop, tablet, TV or another phone.")
+                StepRow(number: 3, title: "Start sharing and scan the code",
+                        detail: "Photos and videos open in any web browser.")
+            }
+
+            Section {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                } label: {
+                    Label("Open Settings", systemImage: "arrow.up.forward.app")
                 }
             }
-
-            Label("Keep AirShelf open. iPhones pause sharing when the app is in the background or the screen locks.",
-                  systemImage: "iphone")
-                .font(.footnote)
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-            NavigationLink(destination: DevicesView()) {
-                HStack {
-                    Image(systemName: "laptopcomputer.and.iphone")
-                    Text("Connected devices")
-                    Spacer()
-                    Text("\(sharing.devices.count)")
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.footnote)
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(14)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
-
-            Button(role: .destructive) {
-                Task { await sharing.stop() }
-            } label: {
-                Label("Stop Sharing", systemImage: "stop.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
         }
-    }
-
-    /// The link without the long token, which is easier to read out.
-    private func displayLink(_ link: String) -> String {
-        guard let url = URL(string: link), let host = url.host else { return link }
-        return "http://\(host):\(url.port ?? settings.port)"
-    }
-
-    private func openSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        .listStyle(.insetGrouped)
+        .safeAreaInset(edge: .bottom) {
+            BottomAction {
+                Button {
+                    Task { await sharing.start() }
+                } label: {
+                    Text(sharing.state == .starting ? "Starting…" : "Start Sharing")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(sharing.state == .starting)
+            }
+        }
     }
 }
 
-private struct NetworkStatus: View {
+// MARK: - Sharing
+
+private struct SharingList: View {
+    @EnvironmentObject private var sharing: SharingController
+    @EnvironmentObject private var settings: AppSettings
+    @State private var copied = false
+
+    var body: some View {
+        List {
+            Section {
+                VStack(spacing: 14) {
+                    if let link = sharing.link {
+                        QRCodeView(text: link)
+                            .frame(width: 196, height: 196)
+                            .padding(12)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08)))
+                            .accessibilityLabel("QR code for the sharing link")
+                        Text("Scan with the other device's camera")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+
+                if let link = sharing.link {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Or type this address")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(shortLink(link))
+                                .font(.system(.body, design: .monospaced))
+                                .textSelection(.enabled)
+                        }
+                        Spacer()
+                        Button {
+                            UIPasteboard.general.string = link
+                            copied = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                        } label: {
+                            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(copied ? "Copied" : "Copy the full link")
+                    }
+                }
+
+                if let pin = sharing.pin {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("PIN")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text("Asked for when the address is typed")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        Spacer()
+                        Text(pin.map(String.init).joined(separator: " "))
+                            .font(.system(size: 28, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .accessibilityLabel("PIN \(pin.map(String.init).joined(separator: " "))")
+                    }
+                }
+            } header: {
+                StatusHeader(symbol: "dot.radiowaves.left.and.right", title: "Sharing",
+                             detail: sinceText, tint: Color.accentColor)
+                    .textCase(nil)
+                    .padding(.bottom, 4)
+            }
+
+            Section(header: Text("Status"),
+                    footer: Text("Keep AirShelf open with the screen on. iPhone pauses sharing in the background, and resumes it with the same address and PIN when you come back.")) {
+                NetworkRow(address: sharing.network)
+                NavigationLink(destination: DevicesView()) {
+                    HStack {
+                        Label("Connected devices", systemImage: "laptopcomputer.and.iphone")
+                        Spacer()
+                        Text("\(sharing.devices.count)")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                AccessNotice.Row()
+            }
+        }
+        .listStyle(.insetGrouped)
+        .safeAreaInset(edge: .bottom) {
+            BottomAction {
+                Button(role: .destructive) {
+                    Task { await sharing.stop() }
+                } label: {
+                    Text("Stop Sharing")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+            }
+        }
+    }
+
+    private var sinceText: String {
+        guard let start = sharing.startedAt else { return "Ready for devices to connect." }
+        let f = DateFormatter()
+        f.timeStyle = .short
+        return "Since \(f.string(from: start)). Idle sharing stops by itself."
+    }
+
+    /// The address without the long token, easier to read out and type.
+    private func shortLink(_ link: String) -> String {
+        guard let url = URL(string: link), let host = url.host else { return link }
+        return "\(host):\(url.port ?? settings.port)"
+    }
+}
+
+// MARK: - Pieces
+
+private struct StatusHeader: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.title2.weight(.medium))
+                .foregroundStyle(tint)
+                .frame(width: 44, height: 44)
+                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct StepRow: View {
+    let number: Int
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(number)")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 24, height: 24)
+                .background(Color.accentColor.opacity(0.12), in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium))
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct NetworkRow: View {
     let address: LocalAddress?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon)
-                .foregroundStyle(address == nil ? Color.orange : Color.green)
-            Text(text)
-                .font(.subheadline)
+        HStack {
+            Label(title, systemImage: symbol)
             Spacer()
+            Text(address?.ip ?? "Waiting")
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary)
         }
-        .padding(12)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private var icon: String {
+    private var title: String {
+        switch address?.kind {
+        case .hotspot?: return "Personal Hotspot"
+        case .wifi?: return "Wi-Fi"
+        case .other?: return "Local network"
+        case nil: return "No device joined yet"
+        }
+    }
+
+    private var symbol: String {
         switch address?.kind {
         case .hotspot?: return "personalhotspot"
         case .wifi?: return "wifi"
-        default: return "exclamationmark.circle"
-        }
-    }
-
-    private var text: String {
-        switch address?.kind {
-        case .hotspot?: return "Sharing over Personal Hotspot (\(address!.ip))"
-        case .wifi?: return "Sharing over Wi-Fi (\(address!.ip))"
-        case .other?: return "Sharing on \(address!.ip)"
-        case nil: return "Waiting for a device to join your hotspot. The link uses the usual hotspot address."
+        default: return "wifi.slash"
         }
     }
 }
 
-private struct HotspotHelp: View {
+/// Explains limited or missing photo access, with a way to fix it.
+private struct AccessNotice: View {
+    @EnvironmentObject private var sharing: SharingController
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Before you start", systemImage: "personalhotspot")
-                .font(.headline)
-            Text("1. Open Settings › Personal Hotspot and turn on **Allow Others to Join**.\n2. On the other device, join your iPhone's Wi-Fi.\n3. Tap Start Sharing and scan the QR code.")
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Already on the same Wi-Fi network? That works too, no hotspot needed.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Button {
-                // iOS has no public link to the Personal Hotspot page; this opens the Settings app.
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-            } label: {
-                Label("Open Settings", systemImage: "gear")
+        if sharing.photoAccess == .denied || sharing.photoAccess == .restricted {
+            Section {
+                Row()
             }
-            .font(.subheadline)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    struct Row: View {
+        @EnvironmentObject private var sharing: SharingController
+
+        var body: some View {
+            switch sharing.photoAccess {
+            case .limited:
+                Button(action: openSettings) {
+                    Label("Only selected photos are shared. Change in Settings.", systemImage: "photo.on.rectangle.angled")
+                        .font(.subheadline)
+                }
+            case .denied, .restricted:
+                Button(action: openSettings) {
+                    Label("AirShelf can't read your photos. Allow access in Settings.", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline)
+                }
+            default:
+                EmptyView()
+            }
+        }
+
+        private func openSettings() {
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+        }
     }
 }
 
-struct NoticeCard: View {
-    let text: String
-    let systemImage: String
-    var action: (() -> Void)?
+/// A full-width button pinned above the home indicator.
+private struct BottomAction<Content: View>: View {
+    @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: systemImage)
-            Text(text)
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let action {
-                Button(action: action) { Image(systemName: "arrow.up.forward.app") }
-                    .accessibilityLabel("Open")
-            }
-        }
-        .padding(12)
-        .background(Color.yellow.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        content
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
     }
 }

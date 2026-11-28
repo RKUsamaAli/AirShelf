@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// User settings, stored in UserDefaults. Changes apply the next time sharing starts.
 final class AppSettings: ObservableObject {
@@ -11,6 +12,27 @@ final class AppSettings: ObservableObject {
     @Published var autoConvert: Bool { didSet { defaults.set(autoConvert, forKey: Keys.convert) } }
     @Published var includeHidden: Bool { didSet { defaults.set(includeHidden, forKey: Keys.hidden) } }
     @Published var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Keys.onboarded) } }
+    @Published var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) } }
+
+    enum Appearance: String, CaseIterable, Identifiable {
+        case system, light, dark
+        var id: String { rawValue }
+        var label: String {
+            switch self {
+            case .system: return "System"
+            case .light: return "Light"
+            case .dark: return "Dark"
+            }
+        }
+        /// nil follows the system setting.
+        var colorScheme: ColorScheme? {
+            switch self {
+            case .system: return nil
+            case .light: return .light
+            case .dark: return .dark
+            }
+        }
+    }
 
     enum ThumbnailQuality: String, CaseIterable, Identifiable {
         case low, medium, high
@@ -38,6 +60,7 @@ final class AppSettings: ObservableObject {
         static let convert = "autoConvert"
         static let hidden = "includeHidden"
         static let onboarded = "hasOnboarded"
+        static let appearance = "appearance"
     }
 
     static let defaultPort = 8080
@@ -52,6 +75,7 @@ final class AppSettings: ObservableObject {
             Keys.convert: true,
             Keys.hidden: false,
             Keys.onboarded: false,
+            Keys.appearance: Appearance.system.rawValue,
         ])
         let p = defaults.integer(forKey: Keys.port)
         port = (1024...65535).contains(p) ? p : Self.defaultPort
@@ -60,5 +84,6 @@ final class AppSettings: ObservableObject {
         autoConvert = defaults.bool(forKey: Keys.convert)
         includeHidden = defaults.bool(forKey: Keys.hidden)
         hasOnboarded = defaults.bool(forKey: Keys.onboarded)
+        appearance = Appearance(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
     }
 }
