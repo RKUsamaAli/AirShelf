@@ -15,6 +15,20 @@ web browser. There is no internet and no cloud.
   mobile data are refused.
 - It's free, with no accounts, ads or size limits.
 
+## Screenshots
+
+| Laptop (light) | Laptop (dark) |
+|---|---|
+| ![Photos, light](docs/screenshots/web-desktop-photos-light.png) | ![Photos, dark](docs/screenshots/web-desktop-photos-dark.png) |
+| ![Albums](docs/screenshots/web-desktop-albums-light.png) | ![Albums, dark](docs/screenshots/web-desktop-albums-dark.png) |
+
+| Phone browser | Menu | PIN | iPhone app |
+|---|---|---|---|
+| ![Phone](docs/screenshots/web-phone-photos-light.png) | ![Menu](docs/screenshots/web-phone-menu-dark.png) | ![PIN](docs/screenshots/web-phone-pin-light.png) | ![App](docs/screenshots/iphone-sharing-light.png) |
+
+More screenshots are in [docs/screenshots](docs/screenshots). The iPhone app's
+screenshots are taken in the iOS Simulator by the GitHub Actions workflow.
+
 ## Build it
 
 See **[docs/BUILD-MAC.md](docs/BUILD-MAC.md)** for building and running on your iPhone with Xcode.
