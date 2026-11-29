@@ -49,8 +49,8 @@ export function Offline() {
           </span>
           <h2>Nothing saved yet</h2>
           <p class="muted">
-            Open a photo or video and choose <strong>Save offline</strong>. It stays in this browser and plays even after
-            the connection ends.
+            Select photos and videos (or open one) and choose <strong>Save offline</strong>. They stay in this browser
+            and play even when the sharing device is locked or gone.
           </p>
         </div>
       ) : (

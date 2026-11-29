@@ -102,6 +102,11 @@ use the same-Wi-Fi option.
 - [ ] Library sizes: about 100, 10,000 and 50,000 items
 - [ ] Videos: 4K HEVC, a 1 GB+ file, seeking near the end
 - [ ] App in the background and back (sharing resumes with the same link and PIN)
+- [ ] Switch apps for over 30 s while sharing: "Sharing paused" notification; reopening resumes
+- [ ] Library: open a video, AirPlay to a TV, lock the phone: it keeps playing
+- [ ] Library: Select photos › Slideshow (with and without music), AirPlay, lock the phone
+- [ ] Screen Mirroring (or an HDMI cable) while viewing photos: the TV shows the photo full screen
+- [ ] Browser: select items › Save offline, lock the phone, view them on the other device
 - [ ] Hotspot switched off and on mid-session (the link updates and the browser banner clears)
 - [ ] Five devices streaming at once
 - [ ] Limited photo access, and access denied

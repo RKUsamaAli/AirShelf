@@ -1,44 +1,90 @@
 import SwiftUI
 import Photos
 
-/// The Library tab: browse photos and videos, tick some, and share them as
-/// a new connection.
+/// The Library tab: view photos and videos (and play them on a TV with
+/// AirPlay), or select some to share as a new connection or make a slideshow.
 struct LibraryView: View {
     @EnvironmentObject private var store: ConnectionStore
     @EnvironmentObject private var sharing: SharingController
+    @State private var selecting = false
     @State private var selection: Set<String> = []
     @State private var created: Connection?
+    @State private var viewing: ViewerTarget?
+    @State private var slideshow: SlideshowTarget?
+
+    struct ViewerTarget: Identifiable {
+        let id = UUID()
+        let fetch: PHFetchResult<PHAsset>
+        let index: Int
+    }
+
+    struct SlideshowTarget: Identifiable {
+        let id = UUID()
+        let assets: [PHAsset]
+    }
 
     var body: some View {
         NavigationView {
-            AssetGrid(selection: $selection)
-                .navigationTitle("Library")
-                .toolbar {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        if !selection.isEmpty { Button("Clear") { selection.removeAll() } }
+            AssetGrid(selection: $selection, selecting: selecting) { fetch, index in
+                viewing = ViewerTarget(fetch: fetch, index: index)
+            }
+            .navigationTitle("Library")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    AirPlayButton(tint: UIColor(named: "AccentColor") ?? .systemPurple)
+                        .frame(width: 30, height: 30)
+                        .accessibilityLabel("AirPlay")
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(selecting ? "Cancel" : "Select") {
+                        selecting.toggle()
+                        if !selecting { selection.removeAll() }
                     }
                 }
-                .safeAreaInset(edge: .bottom) {
-                    if !selection.isEmpty {
-                        BottomAction {
-                            Button {
-                                created = store.add(name: HomeView.suggestedName(store), assetIDs: Array(selection))
-                                selection.removeAll()
-                            } label: {
-                                Label("Share \(selection.count) \(selection.count == 1 ? "item" : "items")",
-                                      systemImage: "square.and.arrow.up")
-                                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
-                        }
-                    }
-                }
-                .sheet(item: $created) { c in
-                    NavigationView { ConnectionDetailView(connectionID: c.id, isNew: true) }
-                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if selecting && !selection.isEmpty { actions }
+            }
+            .sheet(item: $created) { c in
+                NavigationView { ConnectionDetailView(connectionID: c.id, isNew: true) }
+            }
+            .background(EmptyView().sheet(item: $slideshow) { t in SlideshowView(assets: t.assets) })
+            .fullScreenCover(item: $viewing) { t in MediaViewer(fetch: t.fetch, index: t.index) }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private var actions: some View {
+        BottomAction {
+            HStack(spacing: 10) {
+                Button {
+                    slideshow = SlideshowTarget(assets: selectedAssets())
+                } label: {
+                    Label("Slideshow", systemImage: "play.rectangle")
+                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                Button {
+                    created = store.add(name: HomeView.suggestedName(store), assetIDs: Array(selection))
+                    selection.removeAll()
+                    selecting = false
+                } label: {
+                    Label("Share \(selection.count)", systemImage: "square.and.arrow.up")
+                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+        }
+    }
+
+    /// The selection, oldest first, so a slideshow tells the story in order.
+    private func selectedAssets() -> [PHAsset] {
+        let o = PHFetchOptions()
+        o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
+        let r = PHAsset.fetchAssets(withLocalIdentifiers: Array(selection), options: o)
+        return r.objects(at: IndexSet(integersIn: 0..<r.count))
     }
 }
 
@@ -73,6 +119,9 @@ struct AssetPickerSheet: View {
 /// results, so thousands of items cost nothing until they scroll into view.
 struct AssetGrid: View {
     @Binding var selection: Set<String>
+    /// When false, tapping opens the item (`onOpen`) instead of selecting it.
+    var selecting = true
+    var onOpen: ((PHFetchResult<PHAsset>, Int) -> Void)?
     @EnvironmentObject private var sharing: SharingController
     @State private var filter: Filter = .all
     @State private var fetch: PHFetchResult<PHAsset>?
@@ -105,7 +154,7 @@ struct AssetGrid: View {
                     .padding(.vertical, 8)
 
                     if let fetch {
-                        Text(selection.isEmpty ? "Tap photos and videos to select them" : "\(selection.count) selected")
+                        Text(hint)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -113,8 +162,10 @@ struct AssetGrid: View {
                         LazyVGrid(columns: columns, spacing: 2) {
                             ForEach(0..<fetch.count, id: \.self) { i in
                                 let asset = fetch.object(at: i)
-                                AssetCell(asset: asset, selected: selection.contains(asset.localIdentifier))
-                                    .onTapGesture { toggle(asset.localIdentifier) }
+                                AssetCell(asset: asset, selected: selection.contains(asset.localIdentifier), selecting: selecting)
+                                    .onTapGesture {
+                                        if selecting { toggle(asset.localIdentifier) } else { onOpen?(fetch, i) }
+                                    }
                             }
                         }
                         .padding(.bottom, 12)
@@ -132,6 +183,11 @@ struct AssetGrid: View {
             }
         }
         .task(id: filter) { await load() }
+    }
+
+    private var hint: String {
+        if !selecting { return "Tap to view, or play on a TV with AirPlay. Select to share or make a slideshow." }
+        return selection.isEmpty ? "Tap photos and videos to select them" : "\(selection.count) selected"
     }
 
     private func toggle(_ id: String) {
@@ -158,6 +214,7 @@ struct AssetGrid: View {
 private struct AssetCell: View {
     let asset: PHAsset
     let selected: Bool
+    var selecting = true
 
     var body: some View {
         GeometryReader { geo in
@@ -177,12 +234,14 @@ private struct AssetCell: View {
                         .padding(5)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .symbolRenderingMode(.palette)
-                    .font(.title3)
-                    .foregroundStyle(selected ? Color.white : Color.white.opacity(0.9), selected ? Color("BrandViolet") : .clear)
-                    .shadow(color: .black.opacity(0.35), radius: 2)
-                    .padding(6)
+                if selecting {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .symbolRenderingMode(.palette)
+                        .font(.title3)
+                        .foregroundStyle(selected ? Color.white : Color.white.opacity(0.9), selected ? Color("BrandViolet") : .clear)
+                        .shadow(color: .black.opacity(0.35), radius: 2)
+                        .padding(6)
+                }
             }
             .background(selected ? Color("BrandViolet").opacity(0.15) : Color(.secondarySystemBackground))
         }
@@ -191,6 +250,7 @@ private struct AssetCell: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(asset.mediaType == .video ? "Video" : "Photo")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(selecting ? "" : "Opens it")
     }
 
     static func duration(_ s: TimeInterval) -> String {

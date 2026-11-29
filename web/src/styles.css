@@ -1569,3 +1569,17 @@ html.tv .nav-btn {
     transition: none !important;
   }
 }
+
+/* Phones: the count (or a message) on its own line above the buttons. */
+@media (max-width: 560px) {
+  .selection-bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: calc(100vw - 32px);
+    padding: 10px 10px 10px 14px;
+  }
+  .selection-count {
+    flex: 1 0 100%;
+    white-space: normal;
+  }
+}
