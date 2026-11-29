@@ -8,7 +8,11 @@ web browser. There is no internet and no cloud.
 - Images, Videos and Albums views, with nested album folders.
 - A virtualised grid stays fast with 50,000+ items.
 - HEIC→JPEG and HEVC→H.264 conversion happens only for browsers that need it.
-- "Save offline" keeps a copy in the browser to watch after the phone leaves.
+- "Save offline" keeps a copy in the browser to watch after the phone leaves,
+  for one item or a whole selection.
+- AirPlay from the app: videos and photo slideshows (with music) play on an
+  Apple TV or AirPlay TV and keep playing with the iPhone locked.
+- With Screen Mirroring or an HDMI cable, the photo you're viewing fills the TV.
 - Access is by link token (QR code) or PIN, with a lockout after 5 wrong PINs.
   The link and PIN are new for every session.
 - Only devices on the hotspot or Wi-Fi subnets can connect. Requests over
@@ -30,6 +34,9 @@ More screenshots are in [docs/screenshots](docs/screenshots). The iPhone app's
 screenshots are taken in the iOS Simulator by the GitHub Actions workflow.
 
 ## Build it
+
+App Store submission notes: [docs/APP-STORE.md](docs/APP-STORE.md).
+
 
 See **[docs/BUILD-MAC.md](docs/BUILD-MAC.md)** for building and running on your iPhone with Xcode.
 

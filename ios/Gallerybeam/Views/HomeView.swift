@@ -44,6 +44,7 @@ struct HomeView: View {
                 }
                 if sharing.isSharing { addressSection }
                 connectionsSection
+                tvSection
                 if !sharing.isSharing { howItWorks }
             }
             .listStyle(.insetGrouped)
@@ -131,6 +132,30 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
+        }
+    }
+
+    /// Two ways onto a big screen: AirPlay where the TV has it, the browser everywhere else.
+    private var tvSection: some View {
+        Section(header: Text("Show on a TV")) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "airplayvideo").font(.title3).foregroundStyle(Color("BrandViolet")).frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("TV with AirPlay").font(.body.weight(.medium))
+                    Text("Apple TV and most newer smart TVs. Open a video or make a slideshow in Library, then tap AirPlay. It keeps playing when your iPhone is locked.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 2)
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "globe").font(.title3).foregroundStyle(Color("BrandViolet")).frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Any screen with a browser").font(.body.weight(.medium))
+                    Text("Start sharing, then open \(sharing.isSharing ? sharing.address : "gb.local") or scan a QR code. Keep Gallerybeam open, or use Save offline on that screen first.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 2)
         }
     }
 

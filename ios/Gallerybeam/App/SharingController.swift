@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import Photos
 import UIKit
+import UserNotifications
 import GallerybeamCore
 import GallerybeamServer
 
@@ -41,8 +42,10 @@ final class SharingController: ObservableObject {
     private var ticker: Timer?
     private var storeWatch: AnyCancellable?
     private let advertiser = HostnameAdvertiser()
-    /// True while the app is in the background with sharing on (iOS suspends us).
-    private var suspended = false
+    /// When the app last left the screen while sharing.
+    private var backgroundedAt: Date?
+    /// Extra running time iOS grants after leaving the app (about 30 s).
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
     init(settings: AppSettings, store: ConnectionStore) {
         self.settings = settings
@@ -131,6 +134,7 @@ final class SharingController: ObservableObject {
         self.thumbCache = thumbs
         self.tempCache = temp
         port = boundPort
+        requestNotificationPermission()
         startedAt = Date()
         state = .sharing
         UIApplication.shared.isIdleTimerDisabled = true
@@ -152,6 +156,7 @@ final class SharingController: ObservableObject {
     func stop(reason: String? = nil) async {
         ticker?.invalidate()
         ticker = nil
+        endBackgroundTask()
         advertiser.stop()
         let running = server
         server = nil
@@ -177,17 +182,47 @@ final class SharingController: ObservableObject {
 
     // MARK: App lifecycle
 
-    /// iOS suspends the app in the background, which freezes the server.
-    /// When we come back, re-open the listening socket (same links, PINs and
-    /// signed-in devices) because the old one may have been reclaimed.
+    /// iOS suspends apps soon after they leave the screen, which pauses the
+    /// server. On leaving, ask iOS for the extra time it allows (about 30 s),
+    /// so a quick switch to another app doesn't interrupt viewers. If that
+    /// runs out, tell the owner with a notification.
+    ///
+    /// While a video or slideshow plays over AirPlay, iOS keeps the app
+    /// running anyway (the "Audio, AirPlay, and Picture in Picture" mode), so
+    /// sharing keeps working and no notification is needed.
     func didEnterBackground() {
-        if isSharing { suspended = true }
+        guard isSharing else { return }
+        backgroundedAt = Date()
+        guard backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Keep sharing") { [weak self] in
+            // iOS calls this on the main thread and needs the task ended before
+            // it returns, so do the work right here rather than later.
+            MainActor.assumeIsolated { self?.backgroundTimeRanOut() }
+        }
+    }
+
+    private func backgroundTimeRanOut() {
+        if !Playback.isPlaying { Self.notifyPaused() }
+        endBackgroundTask()
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 
     func didBecomeActive() async {
         refreshPhotoAccess()
-        guard suspended, let service, let old = server else { return }
-        suspended = false
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.pausedNotification])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.pausedNotification])
+        endBackgroundTask()
+        let away = backgroundedAt.map { Date().timeIntervalSince($0) } ?? 0
+        backgroundedAt = nil
+        // Back within the grace period: the server never stopped. After
+        // longer, iOS may have suspended us and reclaimed the listening
+        // socket, so reopen it (same links, PINs and signed-in devices).
+        guard away > 25, let service, let old = server else { return }
         await old.stop()
         let fresh = GallerybeamHTTPServer(service: service, bindIP: "0.0.0.0", port: UInt16(port))
         do {
@@ -198,6 +233,24 @@ final class SharingController: ObservableObject {
             server = nil
             await stop(reason: "Sharing stopped while Gallerybeam was in the background. Tap Start to share again.")
         }
+    }
+
+    // MARK: Notifications
+
+    private static let pausedNotification = "sharing-paused"
+
+    /// Asked once, when sharing starts for the first time.
+    private func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private static func notifyPaused() {
+        let content = UNMutableNotificationContent()
+        content.title = "Sharing paused"
+        content.body = "Open Gallerybeam to keep sharing. Connected devices reconnect by themselves."
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: pausedNotification, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
     }
 
     #if DEBUG

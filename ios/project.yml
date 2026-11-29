@@ -33,10 +33,14 @@ targets:
           - "WebClient"
           - "WebClient/**"
           - "Info.plist"
+          - "PrivacyInfo.xcprivacy"
       # The web gallery, built by `npm run build` in web/. Copied as a folder
       # so index.html and assets/ keep their paths inside the app bundle.
       - path: Gallerybeam/WebClient
         type: folder
+        buildPhase: resources
+      # Apple's privacy manifest (required for App Store submission).
+      - path: Gallerybeam/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
       - package: GallerybeamKit
@@ -62,6 +66,10 @@ targets:
         UILaunchScreen:
           UIImageName: LaunchMark
           UIColorName: LaunchBackground
+        # "Audio, AirPlay, and Picture in Picture": videos and slideshows sent
+        # to a TV with AirPlay keep playing when the phone is locked.
+        UIBackgroundModes:
+          - audio
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:

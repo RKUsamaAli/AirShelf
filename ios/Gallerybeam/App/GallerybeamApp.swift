@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct GallerybeamApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var settings: AppSettings
     @StateObject private var store: ConnectionStore
     @StateObject private var sharing: SharingController

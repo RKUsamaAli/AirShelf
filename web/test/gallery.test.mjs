@@ -254,7 +254,7 @@ test('save for offline, then play it with the phone unreachable', async () => {
   assert.match(await page.textContent('.offline-bar'), /Can't reach/)
 
   await go(page, 'Saved')
-  await page.waitForSelector('.saved li')
+  await page.waitForSelector('.saved li .saved-name') // not the loading skeleton
   assert.match(await page.textContent('.saved'), /clip_h264\.mp4/)
   await page.click('.saved-open')
   await page.waitForSelector('.viewer video')
@@ -380,6 +380,23 @@ test('select several items and download them one by one', async () => {
   await sleep(500)
   assert.equal(names.length, 2)
   assert.ok(names.includes('loose.jpg'), names.join(', '))
+  assert.deepEqual(page.errors, [])
+  await page.context().close()
+})
+
+test('select several items and save them offline in one go', async () => {
+  const page = await newPage(browser)
+  await page.goto(media.link)
+  await page.waitForSelector('.tile img')
+  await page.click('.page-aside button:has-text("Select")')
+  await page.waitForSelector('.selection-bar')
+  for (const i of [0, 1, 2]) await page.click(`.tile[data-index="${i}"]`)
+  assert.match(await page.textContent('.selection-count'), /3 selected/)
+  await page.click('.selection-bar button:has-text("Save offline")')
+  await page.waitForSelector('.selection-bar', { state: 'detached', timeout: 60000 })
+  await page.evaluate(() => (location.hash = '#/offline'))
+  await page.waitForSelector('ul.saved li')
+  assert.equal(await page.$$eval('ul.saved li', (l) => l.length), 3)
   assert.deepEqual(page.errors, [])
   await page.context().close()
 })
